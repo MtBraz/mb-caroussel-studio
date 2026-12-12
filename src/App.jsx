@@ -1,13 +1,10 @@
-
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import './App.css'
 import Clients from './Clients'
+import Editor from './Editor'
 
-const initialProjects = [
-  { id: 1, name: 'O poder de uma boa identidade visual', client: 'MB Design', slides: 8, status: 'Concluído', date: '12 dez, 2026' },
-  { id: 2, name: '5 erros que afastam seus clientes', client: 'Projeto demonstração', slides: 7, status: 'Em edição', date: '11 dez, 2026' },
-  { id: 3, name: 'Como vender mais pelo Instagram', client: 'Projeto demonstração', slides: 9, status: 'Rascunho', date: '10 dez, 2026' },
-]
+const CLIENTS_KEY = 'mb-carousel-clients'
+const PROJECTS_KEY = 'mb-carousel-projects'
 
 const navigation = [
   { label: 'Workspace', items: ['Dashboard', 'Meus carrosséis', 'Clientes'] },
@@ -25,25 +22,104 @@ const icons = {
   Configurações: '⚙',
 }
 
+const placeholderPages = {
+  'Biblioteca de templates':
+    'Os templates reutilizáveis entram numa próxima fase. Por enquanto, crie um carrossel do zero no editor — ele já nasce com capa, conteúdo e CTA.',
+  'Identidade visual':
+    'A identidade de cada marca já fica salva no cadastro do cliente (cores de destaque e de fundo) e é aplicada automaticamente no editor. Uma tela dedicada de identidade vem numa próxima fase.',
+  Configurações:
+    'Ainda não há configurações nesta fase. Seus dados ficam salvos localmente no navegador (clientes e projetos).',
+}
+
+function readStorage(key) {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key))
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+function defaultSlides() {
+  return [
+    {
+      id: crypto.randomUUID(),
+      type: 'Capa',
+      kicker: 'BRANDING + IA',
+      title: 'Título que para o scroll',
+      body: 'Uma promessa ou tensão clara em uma linha. Edite este texto.',
+    },
+    {
+      id: crypto.randomUUID(),
+      type: 'Conteúdo',
+      kicker: '01 — O PONTO',
+      title: 'Um ponto por slide',
+      body: 'Desenvolva a ideia com prova real: um número que você mediu, um caso seu ou um passo a passo utilizável.',
+    },
+    {
+      id: crypto.randomUUID(),
+      type: 'CTA',
+      kicker: 'SALVA PRA DEPOIS',
+      title: 'Comenta a palavra-chave',
+      body: 'Diga exatamente o que a pessoa recebe no direct ao comentar.',
+    },
+  ]
+}
+
+function formatDate(iso) {
+  if (!iso) return '—'
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '—'
+  return date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
+function statusClass(status) {
+  if (status === 'Concluído') return 'concluido'
+  if (status === 'Em edição') return 'em-edicao'
+  return 'rascunho'
+}
+
 function App() {
   const [active, setActive] = useState('Dashboard')
-  const [projects, setProjects] = useState(initialProjects)
+  const [projects, setProjects] = useState(() => readStorage(PROJECTS_KEY))
+  const [editingId, setEditingId] = useState(null)
+
+  // Clientes são lidos direto do localStorage a cada renderização,
+  // para refletir cadastros feitos na página de Clientes.
+  const clients = readStorage(CLIENTS_KEY)
+
+  useEffect(() => {
+    localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects))
+  }, [projects])
+
+  const editingProject = projects.find(project => project.id === editingId) || null
 
   function createProject() {
-    const name = prompt('Qual será o tema do novo carrossel?')
-    if (!name?.trim()) return
-
+    const now = new Date().toISOString()
     const project = {
-      id: Date.now(),
-      name: name.trim(),
-      client: 'MB Design',
-      slides: 0,
+      id: crypto.randomUUID(),
+      title: 'Novo carrossel',
+      clientId: clients[0]?.id || '',
       status: 'Rascunho',
-      date: new Date().toLocaleDateString('pt-BR'),
+      caption: '',
+      slides: defaultSlides(),
+      createdAt: now,
+      updatedAt: now,
     }
-
     setProjects(previous => [project, ...previous])
-    setActive('Meus carrosséis')
+    setEditingId(project.id)
+  }
+
+  function updateProject(updated) {
+    setProjects(previous =>
+      previous.map(project => (project.id === updated.id ? updated : project)),
+    )
+  }
+
+  function deleteProject(project) {
+    if (!window.confirm(`Excluir o carrossel "${project.title || 'Sem título'}"? Essa ação não tem volta.`)) return
+    setProjects(previous => previous.filter(item => item.id !== project.id))
+    if (editingId === project.id) setEditingId(null)
   }
 
   function selectPage(item) {
@@ -51,10 +127,197 @@ function App() {
       createProject()
       return
     }
+    setEditingId(null)
     setActive(item)
   }
 
+  function clientName(project) {
+    return clients.find(client => client.id === project.clientId)?.name || 'Sem cliente'
+  }
+
+  const todayLabel = new Intl.DateTimeFormat('pt-BR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  })
+    .format(new Date())
+    .toUpperCase()
+
   const completed = projects.filter(p => p.status === 'Concluído').length
+  const inProgress = projects.filter(p => p.status === 'Em edição').length
+  const sortedProjects = [...projects].sort(
+    (a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0),
+  )
+
+  function renderProjectList(list) {
+    if (list.length === 0) {
+      return (
+        <div className="empty-state">
+          <div className="empty-symbol">▤</div>
+          <h3>Nenhum carrossel ainda.</h3>
+          <p>
+            {clients.length === 0
+              ? 'Cadastre um cliente em Clientes para o editor nascer com a identidade da marca — ou crie o primeiro carrossel agora e associe depois.'
+              : 'Crie o primeiro carrossel: ele abre direto no editor, já com capa, conteúdo e CTA.'}
+          </p>
+          <button className="primary-button" onClick={createProject}>
+            <span>+</span> Criar primeiro carrossel
+          </button>
+        </div>
+      )
+    }
+
+    return (
+      <div className="project-table">
+        <div className="table-heading">
+          <span>PROJETO</span>
+          <span>CLIENTE</span>
+          <span>SLIDES</span>
+          <span>STATUS</span>
+          <span>ATUALIZADO</span>
+          <span aria-hidden="true" />
+        </div>
+        {list.map(project => (
+          <div
+            className="project-row"
+            key={project.id}
+            role="button"
+            tabIndex={0}
+            onClick={() => setEditingId(project.id)}
+            onKeyDown={event => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                setEditingId(project.id)
+              }
+            }}
+          >
+            <div className="project-name">
+              <div className="project-thumbnail">▤</div>
+              <strong>{project.title || 'Sem título'}</strong>
+            </div>
+            <span className="client-name">{clientName(project)}</span>
+            <span>{project.slides?.length || 0}</span>
+            <span>
+              <span className={`project-status ${statusClass(project.status)}`}>
+                {project.status || 'Rascunho'}
+              </span>
+            </span>
+            <span className="project-date">{formatDate(project.updatedAt || project.createdAt)}</span>
+            <button
+              type="button"
+              className="project-delete"
+              aria-label={`Excluir ${project.title || 'carrossel'}`}
+              onClick={event => {
+                event.stopPropagation()
+                deleteProject(project)
+              }}
+            >
+              Excluir
+            </button>
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  function renderDashboard() {
+    return (
+      <div className="page-content">
+        <section className="welcome">
+          <div>
+            <div className="eyebrow">{todayLabel}</div>
+            <h1>Seu estúdio criativo.</h1>
+            <p>Do gancho ao PNG exportado em 1080×1350, na identidade de cada cliente.</p>
+          </div>
+          <button className="primary-button" onClick={createProject}>
+            <span>+</span> Novo carrossel
+          </button>
+        </section>
+
+        <section className="stats-grid">
+          <div className="stat-card">
+            <div className="stat-label">CARROSSÉIS <span>↗</span></div>
+            <div className="stat-number">{String(projects.length).padStart(2, '0')}</div>
+            <div className="stat-foot">Projetos salvos neste navegador</div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-label">CONCLUÍDOS <span>✓</span></div>
+            <div className="stat-number">{String(completed).padStart(2, '0')}</div>
+            <div className="stat-foot">Prontos para publicar</div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-label">EM EDIÇÃO <span>◷</span></div>
+            <div className="stat-number">{String(inProgress).padStart(2, '0')}</div>
+            <div className="stat-foot">Projetos em andamento</div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-label">CLIENTES <span>◈</span></div>
+            <div className="stat-number">{String(clients.length).padStart(2, '0')}</div>
+            <div className="stat-foot">Marcas cadastradas</div>
+          </div>
+        </section>
+
+        <section className="projects-section">
+          <div className="section-header">
+            <div>
+              <div className="eyebrow">SEU TRABALHO</div>
+              <h2>Projetos recentes</h2>
+            </div>
+            {projects.length > 0 && (
+              <button className="text-button" onClick={() => setActive('Meus carrosséis')}>
+                Ver todos ↗
+              </button>
+            )}
+          </div>
+          {renderProjectList(sortedProjects.slice(0, 5))}
+        </section>
+
+        <footer className="footer">
+          <span>MB CAROUSEL STUDIO © {new Date().getFullYear()}</span>
+          <span>1080×1350 · PRONTO PRA POSTAR</span>
+        </footer>
+      </div>
+    )
+  }
+
+  function renderMyCarousels() {
+    return (
+      <div className="page-content">
+        <section className="welcome">
+          <div>
+            <div className="eyebrow">{todayLabel}</div>
+            <h1>Meus carrosséis.</h1>
+            <p>Clique num projeto para reabrir no editor. Tudo salva automaticamente.</p>
+          </div>
+          <button className="primary-button" onClick={createProject}>
+            <span>+</span> Novo carrossel
+          </button>
+        </section>
+        {renderProjectList(sortedProjects)}
+      </div>
+    )
+  }
+
+  function renderPlaceholder() {
+    return (
+      <div className="page-content">
+        <section className="welcome">
+          <div>
+            <div className="eyebrow">PRÓXIMA FASE</div>
+            <h1>{active}.</h1>
+          </div>
+        </section>
+        <div className="empty-state">
+          <div className="empty-symbol">◈</div>
+          <h3>Ainda não existe — e tá tudo bem.</h3>
+          <p>{placeholderPages[active]}</p>
+          <button className="primary-button" onClick={createProject}>
+            <span>+</span> Criar carrossel
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="app-shell">
@@ -79,7 +342,7 @@ function App() {
                 <button
                   key={item}
                   onClick={() => selectPage(item)}
-                  className={`nav-item ${active === item ? 'active' : ''}`}
+                  className={`nav-item ${active === item && !editingProject ? 'active' : ''}`}
                 >
                   <span className="nav-icon">{icons[item]}</span>
                   {item}
@@ -91,10 +354,10 @@ function App() {
 
         <div className="sidebar-bottom">
           <div className="plan-card">
-            <div className="plan-title">Seu espaço criativo</div>
-            <div className="plan-description">Seus projetos, clientes e ideias em um só lugar.</div>
-            <div className="plan-line"><span /></div>
-            <small>Workspace local</small>
+            <div className="plan-title">Workspace local</div>
+            <div className="plan-description">
+              Clientes e projetos ficam salvos neste navegador. Exporte os PNGs para guardar os arquivos finais.
+            </div>
           </div>
           <div className="profile">
             <div className="avatar">MB</div>
@@ -102,111 +365,45 @@ function App() {
               <strong>MB Design</strong>
               <small>Administrador</small>
             </div>
-            <span className="profile-menu">•••</span>
           </div>
         </div>
       </aside>
 
       <main className="main-content">
         <header className="topbar">
-          <div className="breadcrumb">Workspace <span>/</span> {active}</div>
+          <div className="breadcrumb">
+            Workspace <span>/</span> {editingProject ? 'Editor' : active}
+          </div>
           <div className="topbar-right">
-            <span className="status-dot" /> Sistema operacional
+            <span className="status-dot" /> Salvamento automático
             <div className="top-avatar">MB</div>
           </div>
         </header>
 
-        {active === 'Clientes' ? <Clients /> : <div className="page-content">
-          <section className="welcome">
-            <div>
-              <div className="eyebrow">QUINTA-FEIRA, 12 DE DEZEMBRO</div>
-              <h1>{active === 'Dashboard' ? 'Seu estúdio criativo.' : active}</h1>
-              <p>Transforme ideias em conteúdos que merecem atenção.</p>
-            </div>
-            <button className="primary-button" onClick={createProject}>
-              <span>+</span> Novo carrossel
-            </button>
-          </section>
-
-          <section className="hero-card">
-            <div className="hero-copy">
-              <div className="hero-tag">MB DESIGN · CREATIVE WORKSPACE</div>
-              <h2>Ideias extraordinárias.<br /><span>Design memorável.</span></h2>
-              <p>Seu processo de criação de conteúdo, do primeiro insight à publicação final.</p>
-              <button className="hero-button" onClick={createProject}>
-                Começar um projeto <span>↗</span>
-              </button>
-            </div>
-            <div className="hero-art">
-              <div className="art-orbit orbit-one" />
-              <div className="art-orbit orbit-two" />
-              <div className="art-object">M</div>
-              <div className="art-caption">CREATE<br />WITHOUT LIMITS.</div>
-            </div>
-            <div className="hero-index">01 — 04</div>
-          </section>
-
-          <section className="stats-grid">
-            <div className="stat-card">
-              <div className="stat-label">TOTAL DE PROJETOS <span>↗</span></div>
-              <div className="stat-number">{projects.length.toString().padStart(2, '0')}</div>
-              <div className="stat-foot">Projetos no workspace</div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-label">CONCLUÍDOS <span>✓</span></div>
-              <div className="stat-number">{completed.toString().padStart(2, '0')}</div>
-              <div className="stat-foot">Prontos para publicação</div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-label">EM PRODUÇÃO <span>◷</span></div>
-              <div className="stat-number">{projects.filter(p => p.status === 'Em edição').length.toString().padStart(2, '0')}</div>
-              <div className="stat-foot">Projetos em andamento</div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-label">CLIENTES <span>◈</span></div>
-              <div className="stat-number">01</div>
-              <div className="stat-foot">Workspace inicial</div>
-            </div>
-          </section>
-
-          <section className="projects-section">
-            <div className="section-header">
-              <div>
-                <div className="eyebrow">SEU TRABALHO</div>
-                <h2>Projetos recentes</h2>
-              </div>
-              <button className="text-button" onClick={() => setActive('Meus carrosséis')}>Ver todos ↗</button>
-            </div>
-
-            <div className="project-table">
-              <div className="table-heading">
-                <span>PROJETO</span>
-                <span>CLIENTE</span>
-                <span>SLIDES</span>
-                <span>STATUS</span>
-                <span>DATA</span>
-              </div>
-              {projects.map(project => (
-                <div className="project-row" key={project.id}>
-                  <div className="project-name">
-                    <div className="project-thumbnail">✳</div>
-                    <strong>{project.name}</strong>
-                  </div>
-                  <span className="client-name">{project.client}</span>
-                  <span>{project.slides || '—'}</span>
-                  <span><span className={`project-status ${project.status.toLowerCase().replace(' ', '-')}`}>{project.status}</span></span>
-                  <span className="project-date">{project.date}</span>
-                </div>
-              ))}
-              {projects.length === 0 && <div className="empty-state">Nenhum projeto criado ainda.</div>}
-            </div>
-          </section>
-
-          <footer className="footer">
-            <span>MB CAROUSEL STUDIO © 2026</span>
-            <span>DESIGNED FOR CREATIVITY.</span>
-          </footer>
-        </div>}
+        {editingProject ? (
+          <Editor
+            key={editingProject.id}
+            project={editingProject}
+            clients={clients}
+            onChange={updateProject}
+            onBack={() => {
+              setEditingId(null)
+              setActive('Meus carrosséis')
+            }}
+            onGoClients={() => {
+              setEditingId(null)
+              setActive('Clientes')
+            }}
+          />
+        ) : active === 'Clientes' ? (
+          <Clients />
+        ) : active === 'Dashboard' ? (
+          renderDashboard()
+        ) : active === 'Meus carrosséis' ? (
+          renderMyCarousels()
+        ) : (
+          renderPlaceholder()
+        )}
       </main>
     </div>
   )

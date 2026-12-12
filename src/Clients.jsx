@@ -257,14 +257,14 @@ function Clients() {
 
               <div className="form-grid">
                 <label className="form-field">
-                  Cor principal
+                  Cor de destaque
                   <div className="color-input">
                     <input type="color" value={form.primaryColor} onChange={e => updateField('primaryColor', e.target.value)} />
                     <span>{form.primaryColor.toUpperCase()}</span>
                   </div>
                 </label>
                 <label className="form-field">
-                  Cor secundária
+                  Cor de fundo
                   <div className="color-input">
                     <input type="color" value={form.secondaryColor} onChange={e => updateField('secondaryColor', e.target.value)} />
                     <span>{form.secondaryColor.toUpperCase()}</span>
@@ -273,6 +273,7 @@ function Clients() {
                 <label className="form-field full">
                   Tipografia preferencial
                   <select value={form.font} onChange={e => updateField('font', e.target.value)}>
+                    <option>Syne</option>
                     <option>Inter</option>
                     <option>Space Grotesk</option>
                     <option>DM Sans</option>
