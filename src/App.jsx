@@ -2,6 +2,7 @@ import { useState } from 'react'
 import './App.css'
 import Clients from './Clients'
 import Editor from './Editor'
+import Settings from './Settings'
 
 const CLIENTS_KEY = 'mb-carousel-clients'
 const PROJECTS_KEY = 'mb-carousel-projects'
@@ -27,8 +28,6 @@ const placeholderPages = {
     'Os templates reutilizáveis entram numa próxima fase. Por enquanto, crie um carrossel do zero no editor — ele já nasce com capa, conteúdo e CTA.',
   'Identidade visual':
     'A identidade de cada marca já fica salva no cadastro do cliente (cores de destaque e de fundo) e é aplicada automaticamente no editor. Uma tela dedicada de identidade vem numa próxima fase.',
-  Configurações:
-    'Ainda não há configurações nesta fase. Seus dados ficam salvos localmente no navegador (clientes e projetos).',
 }
 
 function readStorage(key) {
@@ -101,6 +100,44 @@ function App() {
     } catch {
       setStorageError(true)
     }
+  }
+
+  // Importação de backup: grava clientes e projetos juntos. Se não couber
+  // no armazenamento, restaura os valores anteriores e avisa — nada fica
+  // pela metade.
+  function importData(nextClients, nextProjects) {
+    const previousClients = localStorage.getItem(CLIENTS_KEY)
+    const previousProjects = localStorage.getItem(PROJECTS_KEY)
+    try {
+      localStorage.setItem(CLIENTS_KEY, JSON.stringify(nextClients))
+      localStorage.setItem(PROJECTS_KEY, JSON.stringify(nextProjects))
+    } catch {
+      try {
+        if (previousClients === null) localStorage.removeItem(CLIENTS_KEY)
+        else localStorage.setItem(CLIENTS_KEY, previousClients)
+        if (previousProjects === null) localStorage.removeItem(PROJECTS_KEY)
+        else localStorage.setItem(PROJECTS_KEY, previousProjects)
+      } catch {
+        // Se nem restaurar couber, o aviso de armazenamento aparece.
+        setStorageError(true)
+      }
+      return false
+    }
+    setProjects(nextProjects)
+    setStorageError(false)
+    return true
+  }
+
+  function clearData() {
+    try {
+      localStorage.removeItem(CLIENTS_KEY)
+      localStorage.removeItem(PROJECTS_KEY)
+    } catch {
+      // Sem acesso ao armazenamento, ao menos limpa a tela.
+    }
+    setProjects([])
+    setEditingId(null)
+    setStorageError(false)
   }
 
   const editingProject = projects.find(project => project.id === editingId) || null
@@ -365,7 +402,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           <div className="plan-card">
             <div className="plan-title">Workspace local</div>
             <div className="plan-description">
-              Clientes e projetos ficam salvos neste navegador. Exporte os PNGs para guardar os arquivos finais.
+              Clientes e projetos ficam salvos neste navegador. Faça backup em Configurações para não perder nada.
             </div>
           </div>
           <div className="profile">
@@ -414,6 +451,13 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           />
         ) : active === 'Clientes' ? (
           <Clients />
+        ) : active === 'Configurações' ? (
+          <Settings
+            clients={clients}
+            projects={projects}
+            onImportData={importData}
+            onClearData={clearData}
+          />
         ) : active === 'Dashboard' ? (
           renderDashboard()
         ) : active === 'Meus carrosséis' ? (

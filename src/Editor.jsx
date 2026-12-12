@@ -8,6 +8,13 @@ const IMAGE_MODES = [
   { value: 'background', label: 'Fundo' },
   { value: 'panel', label: 'Destaque' },
 ]
+const LAYOUTS = [
+  { value: 'padrao', label: 'Padrão' },
+  { value: 'comparacao', label: 'Comparação ✕ / ✓' },
+  { value: 'checklist', label: 'Checklist' },
+  { value: 'card', label: 'Card copia e cola' },
+  { value: 'passo', label: 'Passo numerado' },
+]
 
 const EXPORT_WIDTH = 1080
 const EXPORT_HEIGHT = 1350
@@ -33,6 +40,48 @@ Título: Um ponto por slide
 Corpo: Desenvolvimento curto e utilizável.
 ---
 Slide 3
+Tipo: conteúdo
+Layout: comparacao
+Kicker: ERRO × CONSERTO
+Título: Antes e *depois*
+Antes:
+✕ Título genérico
+✕ Três cards iguais
+Depois:
+✓ Gancho com tensão
+✓ Um ponto por slide
+---
+Slide 4
+Tipo: conteúdo
+Layout: checklist
+Kicker: TESTE DE 1 MINUTO
+Título: Checklist *rápido*
+Itens:
+[ ] Gancho nos 3 primeiros segundos
+[x] Prova real no meio
+[ ] CTA com palavra-chave
+---
+Slide 5
+Tipo: conteúdo
+Layout: card
+Kicker: PROMPT PRONTO
+Título: Copia e *cola*
+Aba: COPIA E COLA
+Card: Aja como estrategista de conteúdo e crie 10 ideias de posts para [nicho], cada uma com gancho, formato e CTA.
+Chips:
+TEMPO: 1 minuto
+SAÍDA: 10 ideias
+USO: pauta da semana
+---
+Slide 6
+Tipo: conteúdo
+Layout: passo
+Número: 01
+Kicker: PASSO A PASSO
+Título: Comece pelo *gancho*
+Corpo: Escreva a promessa ou a tensão antes de pensar no design.
+---
+Slide 7
 Tipo: cta
 Kicker: SALVA PRA DEPOIS
 Título: Comenta a *palavra-chave*
@@ -140,6 +189,64 @@ function normalizeType(value) {
   return ''
 }
 
+function normalizeLayout(value) {
+  const clean = stripAccents(value)
+  if (clean.startsWith('comparacao') || clean.startsWith('antes')) return 'comparacao'
+  if (clean.startsWith('checklist') || clean.startsWith('lista')) return 'checklist'
+  if (clean.startsWith('card') || clean.startsWith('copia')) return 'card'
+  if (clean.startsWith('passo') || clean.startsWith('numero')) return 'passo'
+  return 'padrao'
+}
+
+function slideLayout(slide) {
+  return normalizeLayout(slide?.layout || 'padrao')
+}
+
+// Linhas de itens: aceita "- item", "✕ item", "✓ item", "[ ] item", "[x] item".
+function parseItemLines(text) {
+  return String(text || '')
+    .split('\n')
+    .map(line => line.trim())
+    .filter(Boolean)
+    .map(line => {
+      const checked = /^\[(x|X)\]\s*/.test(line)
+      const label = line
+        .replace(/^\[(x|X| )\]\s*/, '')
+        .replace(/^[-•✕✗×✓✔]\s*/, '')
+        .trim()
+      return label ? { label: cleanMarkdownLine(label), checked } : null
+    })
+    .filter(Boolean)
+}
+
+function itemsToText(items) {
+  if (Array.isArray(items)) {
+    return items
+      .map(item =>
+        typeof item === 'string'
+          ? item
+          : `${item?.checked ? '[x] ' : ''}${item?.label || item?.texto || ''}`,
+      )
+      .filter(line => line.trim())
+      .join('\n')
+  }
+  return String(items || '').trim()
+}
+
+function parseChips(text) {
+  return String(text || '')
+    .split('\n')
+    .map(line => line.trim())
+    .filter(Boolean)
+    .map(line => {
+      const match = line.match(/^([^:]{1,24}):\s*(.+)$/)
+      return match
+        ? { key: match[1].trim().toUpperCase(), value: match[2].trim() }
+        : { key: '', value: line }
+    })
+    .slice(0, 4)
+}
+
 function cleanMarkdownLine(line) {
   return line
     .replace(/^#{1,6}\s+/, '')
@@ -162,12 +269,42 @@ function slideFromObject(item) {
   const body = item.body ?? item.corpo ?? item.texto ?? ''
   const kicker = item.kicker ?? item.rotulo ?? item['rótulo'] ?? item.label ?? ''
   const type = normalizeType(item.type ?? item.tipo ?? '')
-  if (!String(title).trim() && !String(body).trim()) return null
+  const layout = normalizeLayout(item.layout ?? item.formato ?? 'padrao')
+  const compareLeftItems = itemsToText(
+    item.compareLeftItems ?? item.antes ?? item.errado ?? item.leftItems ?? '',
+  )
+  const compareRightItems = itemsToText(
+    item.compareRightItems ?? item.depois ?? item.certo ?? item.rightItems ?? '',
+  )
+  const checklistItems = itemsToText(item.checklistItems ?? item.itens ?? item.checklist ?? '')
+  const cardText = String(item.cardText ?? item.card ?? item.prompt ?? '').trim()
+  const cardChips = itemsToText(item.cardChips ?? item.chips ?? '')
+  if (
+    !String(title).trim() &&
+    !String(body).trim() &&
+    !compareLeftItems &&
+    !compareRightItems &&
+    !checklistItems &&
+    !cardText
+  ) {
+    return null
+  }
   return {
     kicker: String(kicker || '').trim(),
     title: cleanMarkdownLine(String(title || '')),
     body: cleanBody(String(body || '')),
     type,
+    layout,
+    compareLeftLabel: String(item.compareLeftLabel ?? item.rotuloAntes ?? 'ANTES').trim() || 'ANTES',
+    compareRightLabel:
+      String(item.compareRightLabel ?? item.rotuloDepois ?? 'DEPOIS').trim() || 'DEPOIS',
+    compareLeftItems,
+    compareRightItems,
+    checklistItems,
+    cardLabel: String(item.cardLabel ?? item.aba ?? 'COPIA E COLA').trim() || 'COPIA E COLA',
+    cardText,
+    cardChips,
+    stepNumber: String(item.stepNumber ?? item.numero ?? item['número'] ?? '').trim(),
   }
 }
 
@@ -187,7 +324,8 @@ function parseJsonRoteiro(text) {
   return { slides, caption }
 }
 
-const FIELD_PATTERN = /^(kicker|rótulo|rotulo|título|titulo|corpo|texto|tipo)\s*:\s*(.*)$/i
+const FIELD_PATTERN =
+  /^(kicker|rótulo|rotulo|título|titulo|corpo|texto|tipo|layout|antes|depois|errado|certo|itens|checklist|card|chips|aba|número|numero)\s*:\s*(.*)$/i
 const SEPARATOR_PATTERN = /^\s*(-{3,}|={3,}|\*{3,})\s*$/
 const HEADER_PATTERN = /^\s*(?:slide\s*0?\d+|capa|cta)\s*(?:[:\-–—.)]\s*)?(.*)$/i
 const NUMBERED_HEADER_PATTERN = /^\s*0?\d{1,2}\s*[.)]\s+(.+)$/
@@ -256,7 +394,20 @@ function parseTextRoteiro(text) {
 
   const slides = []
   for (const block of blocks) {
-    const fields = { kicker: '', title: '', body: '', type: '' }
+    const fields = {
+      kicker: '',
+      title: '',
+      body: '',
+      type: '',
+      layout: '',
+      compareLeftItems: '',
+      compareRightItems: '',
+      checklistItems: '',
+      cardText: '',
+      cardChips: '',
+      cardLabel: '',
+      stepNumber: '',
+    }
     const intro = []
     let activeField = null
 
@@ -272,9 +423,31 @@ function parseTextRoteiro(text) {
               ? 'title'
               : key === 'tipo'
                 ? 'type'
-                : 'body'
+                : key === 'layout'
+                  ? 'layout'
+                  : key === 'antes' || key === 'errado'
+                    ? 'compareLeftItems'
+                    : key === 'depois' || key === 'certo'
+                      ? 'compareRightItems'
+                      : key === 'itens' || key === 'checklist'
+                        ? 'checklistItems'
+                        : key === 'card'
+                          ? 'cardText'
+                          : key === 'chips'
+                            ? 'cardChips'
+                            : key === 'aba'
+                              ? 'cardLabel'
+                              : key === 'numero'
+                                ? 'stepNumber'
+                                : 'body'
         fields[activeField] = fieldMatch[2].trim()
       } else if (activeField) {
+        // Linha de item marcado (✕/✓/[ ]/-) depois de um campo curto é item
+        // do layout, não continuação do título/rótulo.
+        const shortFields = ['title', 'kicker', 'type', 'layout', 'stepNumber', 'cardLabel']
+        if (shortFields.includes(activeField) && /^(✕|✗|×|✓|✔|\[(x|X| )\]|[-•])\s*/.test(trimmed)) {
+          activeField = 'body'
+        }
         fields[activeField] = `${fields[activeField]}\n${rawLine}`.trim()
       } else {
         intro.push(rawLine)
@@ -289,15 +462,69 @@ function parseTextRoteiro(text) {
       fields.body = introLines.join('\n')
     }
 
+    // Itens marcados soltos no corpo/intro viram os itens do layout:
+    // "✕ ..." e "✓ ..." para comparação, "- ..." e "[ ]/[x] ..." para checklist.
+    const layout = normalizeLayout(fields.layout || 'padrao')
+    const markerLines = `${fields.body || ''}\n${intro.join('\n')}`
+      .split('\n')
+      .map(line => line.trim())
+      .filter(Boolean)
+    if (!fields.compareLeftItems) {
+      fields.compareLeftItems = markerLines
+        .filter(line => /^[✕✗×]\s*/.test(line))
+        .join('\n')
+    }
+    if (!fields.compareRightItems) {
+      fields.compareRightItems = markerLines
+        .filter(line => /^[✓✔]\s*/.test(line))
+        .join('\n')
+    }
+    if (!fields.checklistItems && layout === 'checklist') {
+      fields.checklistItems = markerLines
+        .filter(line => /^(\[(x|X| )\]|[-•])\s*/.test(line))
+        .join('\n')
+    }
+    // Linhas que viraram itens saem do corpo para não duplicar no slide.
+    const consumed = new Set(
+      [
+        ...String(fields.compareLeftItems || '').split('\n'),
+        ...String(fields.compareRightItems || '').split('\n'),
+        ...(layout === 'checklist' ? String(fields.checklistItems || '').split('\n') : []),
+      ]
+        .map(line => line.trim())
+        .filter(Boolean),
+    )
+    if (consumed.size > 0) {
+      fields.body = String(fields.body || '')
+        .split('\n')
+        .filter(line => !consumed.has(line.trim()))
+        .join('\n')
+    }
+
     const title = cleanMarkdownLine(fields.title || '')
     const body = cleanBody(fields.body || '')
-    if (!title && !body) continue
+    const hasLayoutContent =
+      fields.compareLeftItems ||
+      fields.compareRightItems ||
+      fields.checklistItems ||
+      fields.cardText
+    if (!title && !body && !hasLayoutContent) continue
 
     slides.push({
       kicker: (fields.kicker || '').trim(),
       title,
       body,
       type: normalizeType(fields.type) || block.typeHint || '',
+      layout,
+      compareLeftLabel: 'ANTES',
+      compareRightLabel: 'DEPOIS',
+      compareLeftItems: String(fields.compareLeftItems || '').trim(),
+      compareRightItems: String(fields.compareRightItems || '').trim(),
+      checklistItems: String(fields.checklistItems || '').trim(),
+      cardLabel: (fields.cardLabel || '').trim() || 'COPIA E COLA',
+      cardText: String(fields.cardText || '').trim(),
+      cardChips: String(fields.cardChips || '').trim(),
+      stepNumber: (fields.stepNumber || '').trim(),
     })
   }
 
@@ -485,6 +712,14 @@ function slideImageMode(slide) {
     : 'panel'
 }
 
+// Nos layouts internos o painel de imagem (Destaque) não cabe junto do
+// conteúdo estruturado; a imagem continua valendo como Fundo com overlay.
+function effectiveImageMode(slide) {
+  const mode = slideImageMode(slide)
+  if (mode === 'panel' && slideLayout(slide) !== 'padrao') return 'none'
+  return mode
+}
+
 function slideDarken(slide) {
   const value = Number(slide?.imageDarken)
   return Number.isFinite(value) ? Math.min(92, Math.max(0, value)) : 55
@@ -567,11 +802,172 @@ function drawCover(ctx, img, x, y, width, height, focalY) {
   ctx.drawImage(img, dx, dy, drawWidth, drawHeight)
 }
 
+function drawLayoutContent(ctx, { slide, layout, x, y, width, height, accent, text, muted, background }) {
+  const dark = luminance(background) <= 0.35
+  const panelFill = dark ? 'rgba(242,240,235,0.06)' : 'rgba(10,10,10,0.05)'
+  const panelBorder = dark ? 'rgba(242,240,235,0.22)' : 'rgba(10,10,10,0.2)'
+
+  if (layout === 'comparacao') {
+    const gap = 28
+    const panelWidth = (width - gap) / 2
+    const sides = [
+      {
+        label: slide.compareLeftLabel || 'ANTES',
+        symbol: '✕',
+        color: '#E5484D',
+        items: parseItemLines(slide.compareLeftItems),
+      },
+      {
+        label: slide.compareRightLabel || 'DEPOIS',
+        symbol: '✓',
+        color: accent,
+        items: parseItemLines(slide.compareRightItems),
+      },
+    ]
+    sides.forEach((side, sideIndex) => {
+      const px = x + sideIndex * (panelWidth + gap)
+      ctx.fillStyle = panelFill
+      ctx.beginPath()
+      ctx.roundRect(px, y, panelWidth, height, 32)
+      ctx.fill()
+      ctx.strokeStyle = sideIndex === 1 ? accent : panelBorder
+      ctx.lineWidth = sideIndex === 1 ? 3 : 2
+      ctx.beginPath()
+      ctx.roundRect(px, y, panelWidth, height, 32)
+      ctx.stroke()
+      ctx.fillStyle = side.color
+      ctx.font = '700 34px "JetBrains Mono", monospace'
+      ctx.fillText(`${side.symbol} ${String(side.label).toUpperCase()}`, px + 36, y + 66)
+      let itemY = y + 138
+      ctx.font = '400 36px Inter, sans-serif'
+      for (const item of side.items.slice(0, 6)) {
+        const lines = wrapText(ctx, item.label, panelWidth - 118).slice(0, 3)
+        ctx.fillStyle = side.color
+        ctx.font = '700 34px Inter, sans-serif'
+        ctx.fillText(side.symbol, px + 36, itemY)
+        ctx.font = '400 36px Inter, sans-serif'
+        ctx.fillStyle = sideIndex === 1 ? text : muted
+        for (const line of lines) {
+          if (itemY > y + height - 36) break
+          ctx.fillText(line, px + 84, itemY)
+          itemY += 46
+        }
+        itemY += 26
+        if (itemY > y + height - 60) break
+      }
+    })
+    return
+  }
+
+  if (layout === 'checklist') {
+    ctx.strokeStyle = accent
+    ctx.lineWidth = 2
+    ctx.setLineDash([14, 12])
+    ctx.beginPath()
+    ctx.roundRect(x, y, width, height, 32)
+    ctx.stroke()
+    ctx.setLineDash([])
+    const items = parseItemLines(slide.checklistItems).slice(0, 7)
+    let itemY = y + 78
+    for (const item of items) {
+      ctx.font = '500 40px Inter, sans-serif'
+      const lines = wrapText(ctx, item.label, width - 190).slice(0, 2)
+      ctx.strokeStyle = accent
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.roundRect(x + 44, itemY - 38, 46, 46, 10)
+      ctx.stroke()
+      if (item.checked) {
+        ctx.fillStyle = accent
+        ctx.font = '700 40px Inter, sans-serif'
+        ctx.fillText('✓', x + 52, itemY)
+      }
+      ctx.font = '500 40px Inter, sans-serif'
+      ctx.fillStyle = text
+      for (const line of lines) {
+        if (itemY > y + height - 30) break
+        ctx.fillText(line, x + 126, itemY)
+        itemY += 52
+      }
+      itemY += 34
+      if (itemY > y + height - 70) break
+    }
+    return
+  }
+
+  if (layout === 'card') {
+    const chips = parseChips(slide.cardChips)
+    const chipsHeight = chips.length ? 118 : 24
+    const frameHeight = Math.max(240, height - chipsHeight)
+    ctx.fillStyle = panelFill
+    ctx.beginPath()
+    ctx.roundRect(x, y, width, frameHeight, 28)
+    ctx.fill()
+    ctx.strokeStyle = accent
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.roundRect(x, y, width, frameHeight, 28)
+    ctx.stroke()
+    // Aba do frame de seleção
+    const tabLabel = String(slide.cardLabel || 'COPIA E COLA').toUpperCase()
+    ctx.font = '700 28px "JetBrains Mono", monospace'
+    const tabWidth = ctx.measureText(tabLabel).width + 44
+    ctx.fillStyle = accent
+    ctx.beginPath()
+    ctx.roundRect(x, y - 26, tabWidth, 52, 12)
+    ctx.fill()
+    ctx.fillStyle = textColorFor(accent)
+    ctx.textBaseline = 'middle'
+    ctx.fillText(tabLabel, x + 22, y + 2)
+    ctx.textBaseline = 'alphabetic'
+    // Alças nos cantos
+    ctx.fillStyle = accent
+    for (const [hx, hy] of [
+      [x, y],
+      [x + width, y],
+      [x, y + frameHeight],
+      [x + width, y + frameHeight],
+    ]) {
+      ctx.beginPath()
+      ctx.roundRect(hx - 13, hy - 13, 26, 26, 6)
+      ctx.fill()
+    }
+    ctx.font = '500 37px "JetBrains Mono", monospace'
+    ctx.fillStyle = text
+    let textY = y + 92
+    for (const line of wrapText(ctx, slide.cardText || '', width - 96).slice(0, 9)) {
+      if (textY > y + frameHeight - 40) break
+      ctx.fillText(line, x + 48, textY)
+      textY += 56
+    }
+    // Chips mono CHAVE: valor
+    let chipX = x
+    const chipY = y + frameHeight + 34
+    ctx.font = '600 27px "JetBrains Mono", monospace'
+    for (const chip of chips) {
+      const label = chip.key ? `${chip.key}: ${chip.value}` : chip.value
+      const chipWidth = ctx.measureText(label).width + 44
+      if (chipX + chipWidth > x + width) break
+      ctx.strokeStyle = panelBorder
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.roundRect(chipX, chipY, chipWidth, 56, 28)
+      ctx.stroke()
+      ctx.fillStyle = muted
+      ctx.textBaseline = 'middle'
+      ctx.fillText(label, chipX + 22, chipY + 30)
+      ctx.textBaseline = 'alphabetic'
+      chipX += chipWidth + 18
+    }
+  }
+}
+
 function drawSlide(canvas, { slide, index, total, client, image }) {
   const ctx = canvas.getContext('2d')
   const background = client?.secondaryColor || '#0A0A0A'
   const accent = client?.primaryColor || '#D8FF3E'
-  const mode = image ? slideImageMode(slide) : 'none'
+  const mode = image ? effectiveImageMode(slide) : 'none'
+  const layout = slideLayout(slide)
   const isBackground = mode === 'background'
   const isPanel = mode === 'panel'
   const text = isBackground ? '#F2F0EB' : textColorFor(background)
@@ -619,9 +1015,28 @@ function drawSlide(canvas, { slide, index, total, client, image }) {
     y += 66
   }
 
+  // Passo numerado: número gigante em Syne antes do título
+  if (layout === 'passo') {
+    const step = String(slide.stepNumber || index + 1).padStart(2, '0')
+    ctx.font = '800 190px Syne, Inter, sans-serif'
+    ctx.fillStyle = accent
+    y += 168
+    ctx.fillText(step, margin, y)
+    y += 34
+  }
+
   // Título Syne uppercase, com *palavra* na cor de destaque
-  const startSize = slide.type === 'Capa' ? 104 : slide.type === 'CTA' ? 92 : 80
-  const titleMaxHeight = isPanel ? 380 : 560
+  const startSize =
+    layout === 'passo'
+      ? 84
+      : layout !== 'padrao'
+        ? 76
+        : slide.type === 'Capa'
+          ? 104
+          : slide.type === 'CTA'
+            ? 92
+            : 80
+  const titleMaxHeight = isPanel ? 380 : layout !== 'padrao' && layout !== 'passo' ? 320 : 560
   const { size, lines, spaceWidth } = fitTitle(
     ctx,
     slide.title || '',
@@ -652,7 +1067,7 @@ function drawSlide(canvas, { slide, index, total, client, image }) {
     ctx.font = '400 42px Inter, sans-serif'
     ctx.fillStyle = muted
     const bodyLines = wrapText(ctx, slide.body.trim(), contentWidth)
-    for (const line of bodyLines.slice(0, isPanel ? 4 : 8)) {
+    for (const line of bodyLines.slice(0, isPanel ? 4 : layout === 'padrao' || layout === 'passo' ? 8 : 2)) {
       ctx.fillText(line, margin, y)
       y += 62
     }
@@ -660,6 +1075,26 @@ function drawSlide(canvas, { slide, index, total, client, image }) {
 
   // Rodapé: assinatura + número do slide
   const footerY = EXPORT_HEIGHT - 118
+
+  // Conteúdo estruturado dos layouts internos
+  if (layout === 'comparacao' || layout === 'checklist' || layout === 'card') {
+    const contentY = y + 18
+    const contentHeight = footerY - 88 - contentY
+    if (contentHeight >= 220) {
+      drawLayoutContent(ctx, {
+        slide,
+        layout,
+        x: margin,
+        y: contentY,
+        width: contentWidth,
+        height: contentHeight,
+        accent,
+        text,
+        muted,
+        background: isBackground ? '#0A0A0A' : background,
+      })
+    }
+  }
 
   // Painel de imagem (modo Destaque): espaço livre entre texto e assinatura
   if (isPanel) {
@@ -736,7 +1171,8 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
 
   const background = client?.secondaryColor || '#0A0A0A'
   const accent = client?.primaryColor || '#D8FF3E'
-  const mode = slide ? slideImageMode(slide) : 'none'
+  const layout = slide ? slideLayout(slide) : 'padrao'
+  const mode = slide ? effectiveImageMode(slide) : 'none'
   const isBackground = mode === 'background'
   const previewText = isBackground ? '#F2F0EB' : textColorFor(background)
   const previewMuted = isBackground
@@ -767,11 +1203,44 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
       kicker: '',
       title: '',
       body: '',
+      layout: 'padrao',
+      compareLeftLabel: 'ANTES',
+      compareRightLabel: 'DEPOIS',
+      compareLeftItems: '',
+      compareRightItems: '',
+      checklistItems: '',
+      cardLabel: 'COPIA E COLA',
+      cardText: '',
+      cardChips: '',
+      stepNumber: '',
       image: '',
       imageMode: 'none',
       imageDarken: 55,
       imageFocalY: 50,
     }
+  }
+
+  function changeLayout(nextLayout) {
+    if (!slide) return
+    const defaults = { layout: nextLayout }
+    if (nextLayout === 'comparacao') {
+      if (!slide.compareLeftItems) defaults.compareLeftItems = '✕ Item errado\n✕ Outro erro'
+      if (!slide.compareRightItems) defaults.compareRightItems = '✓ Item certo\n✓ Outro acerto'
+      defaults.compareLeftLabel = slide.compareLeftLabel || 'ANTES'
+      defaults.compareRightLabel = slide.compareRightLabel || 'DEPOIS'
+    }
+    if (nextLayout === 'checklist' && !slide.checklistItems) {
+      defaults.checklistItems = '[ ] Primeiro item\n[ ] Segundo item\n[x] Item já feito'
+    }
+    if (nextLayout === 'card') {
+      if (!slide.cardText) defaults.cardText = 'Cole aqui o prompt ou comando pronto para copiar.'
+      if (!slide.cardChips) defaults.cardChips = 'TEMPO: 5 minutos\nSAÍDA: resultado pronto'
+      defaults.cardLabel = slide.cardLabel || 'COPIA E COLA'
+    }
+    if (nextLayout === 'passo' && !slide.stepNumber) {
+      defaults.stepNumber = String(slideIndex + 1)
+    }
+    patchSlide(defaults)
   }
 
   function addSlide() {
@@ -886,11 +1355,21 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
 
     const defaultKicker =
       client?.niche?.trim().toUpperCase() || slide?.kicker?.trim() || ''
-    const imported = parsedImport.slides.map(item => ({
+    const imported = parsedImport.slides.map((item, itemIndex) => ({
       ...blankSlide(item.type),
       kicker: item.kicker || defaultKicker,
       title: item.title,
       body: item.body,
+      layout: item.layout || 'padrao',
+      compareLeftLabel: item.compareLeftLabel || 'ANTES',
+      compareRightLabel: item.compareRightLabel || 'DEPOIS',
+      compareLeftItems: item.compareLeftItems || '',
+      compareRightItems: item.compareRightItems || '',
+      checklistItems: item.checklistItems || '',
+      cardLabel: item.cardLabel || 'COPIA E COLA',
+      cardText: item.cardText || '',
+      cardChips: item.cardChips || '',
+      stepNumber: item.stepNumber || (item.layout === 'passo' ? String(itemIndex + 1) : ''),
     }))
 
     const nextSlides =
@@ -925,7 +1404,7 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
       for (const index of indexes) {
         const current = slides[index]
         const image =
-          slideImageMode(current) !== 'none' ? await loadExportImage(current.image) : null
+          effectiveImageMode(current) !== 'none' ? await loadExportImage(current.image) : null
         const canvas = document.createElement('canvas')
         canvas.width = EXPORT_WIDTH
         canvas.height = EXPORT_HEIGHT
@@ -1055,7 +1534,7 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
                 className={`slide-thumb ${index === slideIndex ? 'selected' : ''}`}
                 onClick={() => setSelected(index)}
               >
-                {item.image && slideImageMode(item) !== 'none' ? (
+                {item.image && effectiveImageMode(item) !== 'none' ? (
                   <img
                     className="slide-thumb-image"
                     src={item.image}
@@ -1083,7 +1562,7 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
           {slide && (
             <div
               className={`slide-preview ${isBackground ? 'has-background-image' : ''} ${mode === 'panel' ? 'has-panel-image' : ''}`}
-              style={{ background, color: previewText }}
+              style={{ background, color: previewText, '--slide-accent': accent, '--slide-muted': previewMuted }}
             >
               {isBackground && (
                 <>
@@ -1111,8 +1590,13 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
                     {slide.kicker}
                   </span>
                 )}
+                {layout === 'passo' && (
+                  <div className="preview-step-number" style={{ color: accent }}>
+                    {String(slide.stepNumber || slideIndex + 1).padStart(2, '0')}
+                  </div>
+                )}
                 <h2
-                  className={`preview-title ${slide.type === 'Capa' ? 'is-cover' : ''} ${titleSizeClass}`}
+                  className={`preview-title ${slide.type === 'Capa' ? 'is-cover' : ''} ${titleSizeClass} ${layout !== 'padrao' ? 'is-layout' : ''}`}
                 >
                   {renderTitle(slide.title, accent)}
                 </h2>
@@ -1121,6 +1605,74 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
                   <p className="preview-body" style={{ color: previewMuted }}>
                     {slide.body}
                   </p>
+                )}
+                {layout === 'comparacao' && (
+                  <div className="preview-compare">
+                    {[
+                      {
+                        label: slide.compareLeftLabel || 'ANTES',
+                        symbol: '✕',
+                        items: parseItemLines(slide.compareLeftItems),
+                        good: false,
+                      },
+                      {
+                        label: slide.compareRightLabel || 'DEPOIS',
+                        symbol: '✓',
+                        items: parseItemLines(slide.compareRightItems),
+                        good: true,
+                      },
+                    ].map(side => (
+                      <div
+                        key={side.label + side.symbol}
+                        className={`preview-compare-panel ${side.good ? 'is-good' : 'is-bad'}`}
+                      >
+                        <div className="preview-compare-head">
+                          {side.symbol} {side.label}
+                        </div>
+                        {side.items.slice(0, 6).map((item, itemIndex) => (
+                          <div className="preview-compare-item" key={itemIndex}>
+                            <span>{side.symbol}</span>
+                            <p>{item.label}</p>
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {layout === 'checklist' && (
+                  <div className="preview-checklist">
+                    {parseItemLines(slide.checklistItems)
+                      .slice(0, 7)
+                      .map((item, itemIndex) => (
+                        <div className="preview-check-item" key={itemIndex}>
+                          <span className={`preview-checkbox ${item.checked ? 'checked' : ''}`}>
+                            {item.checked ? '✓' : ''}
+                          </span>
+                          <p>{item.label}</p>
+                        </div>
+                      ))}
+                  </div>
+                )}
+                {layout === 'card' && (
+                  <div className="preview-card-wrap">
+                    <div className="preview-card-frame">
+                      <span className="preview-card-tab">{slide.cardLabel || 'COPIA E COLA'}</span>
+                      <span className="preview-handle tl" />
+                      <span className="preview-handle tr" />
+                      <span className="preview-handle bl" />
+                      <span className="preview-handle br" />
+                      <p className="preview-card-text">{slide.cardText}</p>
+                    </div>
+                    {parseChips(slide.cardChips).length > 0 && (
+                      <div className="preview-chips">
+                        {parseChips(slide.cardChips).map((chip, chipIndex) => (
+                          <span key={chipIndex}>
+                            {chip.key ? `${chip.key}: ${chip.value}` : chip.value}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 )}
                 {mode === 'panel' && (
                   <div className="preview-image-panel" style={{ borderColor: accent }}>
@@ -1178,6 +1730,20 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
               </label>
 
               <label className="editor-field">
+                Layout do slide
+                <select value={layout} onChange={event => changeLayout(event.target.value)}>
+                  {LAYOUTS.map(option => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <small className="field-hint">
+                  Trocar de layout não apaga os textos — cada layout guarda os seus campos.
+                </small>
+              </label>
+
+              <label className="editor-field">
                 Rótulo (kicker)
                 <input
                   value={slide.kicker || ''}
@@ -1208,6 +1774,107 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
                   placeholder="1–2 linhas com prova real, sem inventar número nem caso."
                 />
               </label>
+
+              {layout === 'comparacao' && (
+                <>
+                  <div className="field-row">
+                    <label className="editor-field">
+                      Rótulo ✕
+                      <input
+                        value={slide.compareLeftLabel || ''}
+                        onChange={event => patchSlide({ compareLeftLabel: event.target.value })}
+                        placeholder="ANTES"
+                      />
+                    </label>
+                    <label className="editor-field">
+                      Rótulo ✓
+                      <input
+                        value={slide.compareRightLabel || ''}
+                        onChange={event => patchSlide({ compareRightLabel: event.target.value })}
+                        placeholder="DEPOIS"
+                      />
+                    </label>
+                  </div>
+                  <label className="editor-field">
+                    Itens ✕ (um por linha, até 6)
+                    <textarea
+                      rows={5}
+                      value={slide.compareLeftItems || ''}
+                      onChange={event => patchSlide({ compareLeftItems: event.target.value })}
+                      placeholder={'✕ Título genérico\n✕ Três cards iguais'}
+                    />
+                  </label>
+                  <label className="editor-field">
+                    Itens ✓ (um por linha, até 6)
+                    <textarea
+                      rows={5}
+                      value={slide.compareRightItems || ''}
+                      onChange={event => patchSlide({ compareRightItems: event.target.value })}
+                      placeholder={'✓ Gancho com tensão\n✓ Um ponto por slide'}
+                    />
+                  </label>
+                </>
+              )}
+
+              {layout === 'checklist' && (
+                <label className="editor-field">
+                  Itens do checklist (um por linha, até 7)
+                  <textarea
+                    rows={7}
+                    value={slide.checklistItems || ''}
+                    onChange={event => patchSlide({ checklistItems: event.target.value })}
+                    placeholder={'[ ] Gancho nos 3 primeiros segundos\n[x] Prova real no meio\n[ ] CTA com palavra-chave'}
+                  />
+                  <small className="field-hint">
+                    Comece com [x] para o item sair marcado, [ ] para desmarcado.
+                  </small>
+                </label>
+              )}
+
+              {layout === 'card' && (
+                <>
+                  <label className="editor-field">
+                    Aba do card
+                    <input
+                      value={slide.cardLabel || ''}
+                      onChange={event => patchSlide({ cardLabel: event.target.value })}
+                      placeholder="COPIA E COLA"
+                    />
+                  </label>
+                  <label className="editor-field">
+                    Texto do card (prompt/comando)
+                    <textarea
+                      rows={6}
+                      value={slide.cardText || ''}
+                      onChange={event => patchSlide({ cardText: event.target.value })}
+                      placeholder="Cole aqui o prompt pronto para copiar."
+                    />
+                  </label>
+                  <label className="editor-field">
+                    Chips (um por linha, CHAVE: valor, até 4)
+                    <textarea
+                      rows={4}
+                      value={slide.cardChips || ''}
+                      onChange={event => patchSlide({ cardChips: event.target.value })}
+                      placeholder={'TEMPO: 5 minutos\nSAÍDA: 10 ideias\nUSO: pauta da semana'}
+                    />
+                  </label>
+                </>
+              )}
+
+              {layout === 'passo' && (
+                <label className="editor-field">
+                  Número do passo
+                  <input
+                    value={slide.stepNumber || ''}
+                    onChange={event => patchSlide({ stepNumber: event.target.value })}
+                    placeholder={String(slideIndex + 1).padStart(2, '0')}
+                  />
+                  <small className="field-hint">
+                    Vazio usa a posição do slide no carrossel.
+                  </small>
+                </label>
+              )}
 
               <div className="image-block">
                 <div className="panel-title">
@@ -1260,7 +1927,7 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
                       type="button"
                       key={option.value}
                       className={mode === option.value ? 'selected' : ''}
-                      disabled={!slide.image && option.value !== 'none'}
+                      disabled={(!slide.image && option.value !== 'none') || (layout !== 'padrao' && option.value === 'panel')}
                       onClick={() => patchSlide({ imageMode: option.value })}
                     >
                       {option.label}
@@ -1306,6 +1973,8 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
                 <small className="field-hint">
                   A imagem é comprimida no navegador (máx. 1080×1350) e fica salva neste
                   computador. PNG recortado mantém a transparência.
+                  {layout !== 'padrao' &&
+                    ' Nos layouts internos o modo Destaque fica desativado (não cabe junto do conteúdo); use Fundo com escurecimento.'}
                 </small>
               </div>
 
@@ -1381,7 +2050,8 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
               Separe os slides com uma linha <code>---</code> ou comece cada um com{' '}
               <code>Slide 1</code>, <code>Slide 2</code>… Dentro do slide você pode usar{' '}
               <code>Kicker:</code>, <code>Título:</code>, <code>Corpo:</code> e{' '}
-              <code>Tipo:</code> — ou só escrever o título na primeira linha e o texto embaixo.
+              <code>Tipo:</code> e <code>Layout:</code> (comparacao, checklist, card, passo) —
+              ou só escrever o título na primeira linha e o texto embaixo.
               No título, <code>*palavra*</code> sai na cor de destaque. Termine com{' '}
               <code>LEGENDA:</code> para importar a legenda junto. JSON de slides também funciona.
             </p>

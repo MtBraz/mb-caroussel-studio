@@ -1,0 +1,325 @@
+import { useRef, useState } from 'react'
+import './Settings.css'
+
+const CLIENTS_KEY = 'mb-carousel-clients'
+const PROJECTS_KEY = 'mb-carousel-projects'
+const BACKUP_APP = 'mb-carousel-studio'
+const BACKUP_VERSION = 1
+// O localStorage costuma caber ~5 MB por origem.
+const STORAGE_LIMIT_BYTES = 5 * 1024 * 1024
+
+function readArray(key) {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key))
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+function formatBytes(bytes) {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${bytes} B`
+}
+
+function storageUsage() {
+  let chars = 0
+  try {
+    for (const key of [CLIENTS_KEY, PROJECTS_KEY]) {
+      chars += key.length + (localStorage.getItem(key)?.length || 0)
+    }
+  } catch {
+    return 0
+  }
+  // localStorage guarda texto em UTF-16: ~2 bytes por caractere.
+  return chars * 2
+}
+
+function validateBackup(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return 'Esse arquivo não é um backup do MB Carousel Studio.'
+  }
+  if (data.app !== BACKUP_APP) {
+    return 'Esse arquivo não é um backup do MB Carousel Studio (campo "app" diferente).'
+  }
+  if (!Array.isArray(data.clients) || !Array.isArray(data.projects)) {
+    return 'Backup inválido: faltam as listas de clientes e projetos.'
+  }
+  const validItem = item => item && typeof item === 'object' && typeof item.id === 'string'
+  if (!data.clients.every(validItem) || !data.projects.every(validItem)) {
+    return 'Backup inválido: há clientes ou projetos sem identificação.'
+  }
+  return ''
+}
+
+function mergeById(current, imported) {
+  const importedById = new Map(imported.map(item => [item.id, item]))
+  const merged = current.map(item => importedById.get(item.id) || item)
+  const currentIds = new Set(current.map(item => item.id))
+  for (const item of imported) {
+    if (!currentIds.has(item.id)) merged.push(item)
+  }
+  return merged
+}
+
+function Settings({ clients, projects, onImportData, onClearData }) {
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const [pending, setPending] = useState(null)
+  const [importMode, setImportMode] = useState('merge')
+  const fileInputRef = useRef(null)
+
+  const usage = storageUsage()
+  const usagePercent = Math.min(100, Math.round((usage / STORAGE_LIMIT_BYTES) * 100))
+  const slideCount = projects.reduce((sum, project) => sum + (project.slides?.length || 0), 0)
+  const imageCount = projects.reduce(
+    (sum, project) =>
+      sum + (project.slides || []).filter(slide => slide.image).length,
+    0,
+  )
+
+  function exportBackup() {
+    const backup = {
+      app: BACKUP_APP,
+      version: BACKUP_VERSION,
+      exportedAt: new Date().toISOString(),
+      clients: readArray(CLIENTS_KEY),
+      projects: readArray(PROJECTS_KEY),
+    }
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    const date = new Date().toISOString().slice(0, 10)
+    link.href = url
+    link.download = `mb-carousel-studio-backup-${date}.json`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 4000)
+    setError('')
+    setMessage(
+      `Backup exportado com ${backup.clients.length} cliente(s) e ${backup.projects.length} projeto(s), incluindo as imagens. Guarde esse arquivo num lugar seguro.`,
+    )
+  }
+
+  async function handleBackupFile(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setMessage('')
+    setError('')
+    setPending(null)
+    try {
+      const data = JSON.parse(await file.text())
+      const problem = validateBackup(data)
+      if (problem) {
+        setError(`${problem} Nada foi alterado.`)
+        return
+      }
+      setPending(data)
+    } catch {
+      setError('Não consegui ler esse arquivo como JSON de backup. Nada foi alterado.')
+    }
+  }
+
+  function applyImport() {
+    if (!pending) return
+    if (importMode === 'replace') {
+      const ok = window.confirm(
+        'Substituir TUDO pelos dados do backup? Os clientes e projetos atuais deste navegador serão apagados. Essa ação não tem volta.',
+      )
+      if (!ok) return
+    }
+    const nextClients =
+      importMode === 'replace' ? pending.clients : mergeById(clients, pending.clients)
+    const nextProjects =
+      importMode === 'replace' ? pending.projects : mergeById(projects, pending.projects)
+    const saved = onImportData(nextClients, nextProjects)
+    if (!saved) {
+      setError(
+        'O backup não coube no armazenamento deste navegador e nada foi alterado. ' +
+          'Exporte um backup atual, remova projetos/imagens antigos e tente de novo.',
+      )
+      return
+    }
+    setPending(null)
+    setError('')
+    setMessage(
+      importMode === 'replace'
+        ? `Backup restaurado: ${nextClients.length} cliente(s) e ${nextProjects.length} projeto(s).`
+        : `Backup mesclado: agora são ${nextClients.length} cliente(s) e ${nextProjects.length} projeto(s) neste navegador.`,
+    )
+  }
+
+  function clearAllData() {
+    const first = window.confirm(
+      'Apagar TODOS os clientes e projetos salvos neste navegador? Exporte um backup antes se quiser guardar.',
+    )
+    if (!first) return
+    const typed = window.prompt('Para confirmar, digite APAGAR:')
+    if (typed !== 'APAGAR') {
+      setMessage('Apagamento cancelado — nada foi removido.')
+      return
+    }
+    onClearData()
+    setPending(null)
+    setError('')
+    setMessage('Dados locais apagados. O Studio voltou ao estado inicial neste navegador.')
+  }
+
+  return (
+    <div className="page-content settings-page">
+      <section className="welcome">
+        <div>
+          <div className="eyebrow">SISTEMA</div>
+          <h1>Configurações.</h1>
+          <p>Backup dos seus dados e uso do armazenamento deste navegador.</p>
+        </div>
+      </section>
+
+      <div className="settings-warning">
+        <strong>Onde seus dados moram:</strong> clientes, projetos e imagens ficam só no
+        navegador deste aparelho (localStorage). Mesmo com o site publicado, ninguém que
+        abrir o link vê os seus dados — e eles não sincronizam entre aparelhos. O backup
+        abaixo é a forma de guardar e levar tudo para outro navegador.
+      </div>
+
+      {message && (
+        <div className="editor-message" role="status">
+          {message}
+        </div>
+      )}
+      {error && (
+        <div className="settings-error" role="alert">
+          {error}
+        </div>
+      )}
+
+      <section className="settings-grid">
+        <div className="settings-card">
+          <div className="panel-title">ARMAZENAMENTO LOCAL</div>
+          <div className="settings-usage-number">{formatBytes(usage)}</div>
+          <div className="settings-usage-bar" aria-hidden="true">
+            <span style={{ width: `${usagePercent}%` }} />
+          </div>
+          <p className="settings-note">
+            Cerca de {usagePercent}% do limite típico de ~5 MB do navegador.
+          </p>
+          <ul className="settings-stats">
+            <li>
+              <span>Clientes</span>
+              <strong>{clients.length}</strong>
+            </li>
+            <li>
+              <span>Projetos</span>
+              <strong>{projects.length}</strong>
+            </li>
+            <li>
+              <span>Slides</span>
+              <strong>{slideCount}</strong>
+            </li>
+            <li>
+              <span>Slides com imagem</span>
+              <strong>{imageCount}</strong>
+            </li>
+          </ul>
+        </div>
+
+        <div className="settings-card">
+          <div className="panel-title">BACKUP</div>
+          <p className="settings-note">
+            Baixa um arquivo JSON com clientes, projetos e imagens. Guarde no Drive, no
+            e-mail ou num pen drive — é a sua cópia de segurança.
+          </p>
+          <button type="button" className="primary-button full" onClick={exportBackup}>
+            Exportar backup (.json)
+          </button>
+
+          <div className="settings-divider" />
+
+          <p className="settings-note">
+            Para restaurar ou trazer dados de outro navegador, escolha o arquivo de backup:
+          </p>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={handleBackupFile}
+          />
+          <button
+            type="button"
+            className="ghost-button full"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            Escolher arquivo de backup…
+          </button>
+
+          {pending && (
+            <div className="settings-import-box">
+              <p>
+                Backup válido: <strong>{pending.clients.length} cliente(s)</strong> e{' '}
+                <strong>{pending.projects.length} projeto(s)</strong>
+                {pending.exportedAt
+                  ? `, exportado em ${new Date(pending.exportedAt).toLocaleString('pt-BR')}`
+                  : ''}
+                .
+              </p>
+              <div className="settings-import-options" role="radiogroup" aria-label="Como importar o backup">
+                <label className={importMode === 'merge' ? 'selected' : ''}>
+                  <input
+                    type="radio"
+                    name="backup-mode"
+                    checked={importMode === 'merge'}
+                    onChange={() => setImportMode('merge')}
+                  />
+                  <span>
+                    <strong>Mesclar</strong>
+                    <small>
+                      Junta com os dados atuais. Se o mesmo cliente/projeto existir nos
+                      dois, vale a versão do backup.
+                    </small>
+                  </span>
+                </label>
+                <label className={importMode === 'replace' ? 'selected' : ''}>
+                  <input
+                    type="radio"
+                    name="backup-mode"
+                    checked={importMode === 'replace'}
+                    onChange={() => setImportMode('replace')}
+                  />
+                  <span>
+                    <strong>Substituir tudo</strong>
+                    <small>Apaga os dados atuais deste navegador e restaura só o backup.</small>
+                  </span>
+                </label>
+              </div>
+              <div className="settings-import-actions">
+                <button type="button" className="ghost-button" onClick={() => setPending(null)}>
+                  Cancelar
+                </button>
+                <button type="button" className="primary-button" onClick={applyImport}>
+                  Importar backup
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="settings-card danger">
+          <div className="panel-title">ZONA DE PERIGO</div>
+          <p className="settings-note">
+            Apaga clientes e projetos deste navegador. Não afeta o código no GitHub nem
+            backups que você já exportou.
+          </p>
+          <button type="button" className="ghost-button danger full" onClick={clearAllData}>
+            Apagar dados locais
+          </button>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+export default Settings
