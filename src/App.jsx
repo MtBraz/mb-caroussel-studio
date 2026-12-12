@@ -211,7 +211,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
           >
             <span className="empty-orbit-ring" />
-            <span className="empty-orbit-core">MB</span>
+            <img className="empty-orbit-core" src={`${import.meta.env.BASE_URL}favicon.png`} alt="" aria-hidden="true" />
             <span className="empty-orbit-dot" />
           </motion.div>
           <h3>Nenhum carrossel ainda.</h3>
@@ -452,7 +452,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
           >
             <span className="empty-orbit-ring" />
-            <span className="empty-orbit-core">MB</span>
+            <img className="empty-orbit-core" src={`${import.meta.env.BASE_URL}favicon.png`} alt="" aria-hidden="true" />
             <span className="empty-orbit-dot" />
           </motion.div>
           <h3>Ainda não existe — e tá tudo bem.</h3>
@@ -473,7 +473,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
     <div className="app-shell">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark">MB</div>
+          <img className="brand-mark" src={`${import.meta.env.BASE_URL}favicon.png`} alt="Logo MB" />
           <div>
             <div className="brand-name">CAROUSEL STUDIO</div>
             <div className="brand-subtitle">BY MB DESIGN</div>
