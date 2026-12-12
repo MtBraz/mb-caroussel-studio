@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import './Settings.css'
+import { riseItem, spotlightMove, staggerContainer, useFeedback } from './anim'
 
 const CLIENTS_KEY = 'mb-carousel-clients'
 const PROJECTS_KEY = 'mb-carousel-projects'
@@ -64,6 +66,7 @@ function mergeById(current, imported) {
 }
 
 function Settings({ clients, projects, onImportData, onClearData }) {
+  const { toast } = useFeedback()
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(null)
@@ -98,8 +101,9 @@ function Settings({ clients, projects, onImportData, onClearData }) {
     link.remove()
     window.setTimeout(() => URL.revokeObjectURL(url), 4000)
     setError('')
-    setMessage(
-      `Backup exportado com ${backup.clients.length} cliente(s) e ${backup.projects.length} projeto(s), incluindo as imagens. Guarde esse arquivo num lugar seguro.`,
+    setMessage('')
+    toast(
+      `Backup exportado: ${backup.clients.length} cliente(s) e ${backup.projects.length} projeto(s). Guarde num lugar seguro.`,
     )
   }
 
@@ -145,10 +149,11 @@ function Settings({ clients, projects, onImportData, onClearData }) {
     }
     setPending(null)
     setError('')
-    setMessage(
+    setMessage('')
+    toast(
       importMode === 'replace'
         ? `Backup restaurado: ${nextClients.length} cliente(s) e ${nextProjects.length} projeto(s).`
-        : `Backup mesclado: agora são ${nextClients.length} cliente(s) e ${nextProjects.length} projeto(s) neste navegador.`,
+        : `Backup mesclado: ${nextClients.length} cliente(s) e ${nextProjects.length} projeto(s) neste navegador.`,
     )
   }
 
@@ -165,43 +170,71 @@ function Settings({ clients, projects, onImportData, onClearData }) {
     onClearData()
     setPending(null)
     setError('')
-    setMessage('Dados locais apagados. O Studio voltou ao estado inicial neste navegador.')
+    setMessage('')
+    toast('Dados locais apagados. Studio de volta ao estado inicial.')
   }
 
   return (
-    <div className="page-content settings-page">
-      <section className="welcome">
+    <motion.div
+      className="page-content settings-page"
+      variants={staggerContainer}
+      initial="hidden"
+      animate="show"
+    >
+      <motion.section className="welcome" variants={riseItem}>
         <div>
           <div className="eyebrow">SISTEMA</div>
           <h1>Configurações.</h1>
           <p>Backup dos seus dados e uso do armazenamento deste navegador.</p>
         </div>
-      </section>
+      </motion.section>
 
-      <div className="settings-warning">
+      <motion.div className="settings-warning" variants={riseItem}>
         <strong>Onde seus dados moram:</strong> clientes, projetos e imagens ficam só no
         navegador deste aparelho (localStorage). Mesmo com o site publicado, ninguém que
         abrir o link vê os seus dados — e eles não sincronizam entre aparelhos. O backup
         abaixo é a forma de guardar e levar tudo para outro navegador.
-      </div>
+      </motion.div>
 
-      {message && (
-        <div className="editor-message" role="status">
-          {message}
-        </div>
-      )}
-      {error && (
-        <div className="settings-error" role="alert">
-          {error}
-        </div>
-      )}
+      <AnimatePresence>
+        {message && (
+          <motion.div
+            key="settings-message"
+            className="editor-message"
+            role="status"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2 }}
+          >
+            {message}
+          </motion.div>
+        )}
+        {error && (
+          <motion.div
+            key="settings-error"
+            className="settings-error"
+            role="alert"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2 }}
+          >
+            {error}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      <section className="settings-grid">
-        <div className="settings-card">
+      <motion.section className="settings-grid" variants={staggerContainer}>
+        <motion.div className="settings-card spotlight" variants={riseItem} onMouseMove={spotlightMove}>
           <div className="panel-title">ARMAZENAMENTO LOCAL</div>
           <div className="settings-usage-number">{formatBytes(usage)}</div>
           <div className="settings-usage-bar" aria-hidden="true">
-            <span style={{ width: `${usagePercent}%` }} />
+            <motion.span
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: usagePercent / 100 }}
+              transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1], delay: 0.2 }}
+            />
           </div>
           <p className="settings-note">
             Cerca de {usagePercent}% do limite típico de ~5 MB do navegador.
@@ -224,17 +257,22 @@ function Settings({ clients, projects, onImportData, onClearData }) {
               <strong>{imageCount}</strong>
             </li>
           </ul>
-        </div>
+        </motion.div>
 
-        <div className="settings-card">
+        <motion.div className="settings-card spotlight" variants={riseItem} onMouseMove={spotlightMove}>
           <div className="panel-title">BACKUP</div>
           <p className="settings-note">
             Baixa um arquivo JSON com clientes, projetos e imagens. Guarde no Drive, no
             e-mail ou num pen drive — é a sua cópia de segurança.
           </p>
-          <button type="button" className="primary-button full" onClick={exportBackup}>
+          <motion.button
+            type="button"
+            className="primary-button full"
+            onClick={exportBackup}
+            whileTap={{ scale: 0.98 }}
+          >
             Exportar backup (.json)
-          </button>
+          </motion.button>
 
           <div className="settings-divider" />
 
@@ -256,8 +294,15 @@ function Settings({ clients, projects, onImportData, onClearData }) {
             Escolher arquivo de backup…
           </button>
 
-          {pending && (
-            <div className="settings-import-box">
+          <AnimatePresence>
+            {pending && (
+              <motion.div
+                className="settings-import-box"
+                initial={{ opacity: 0, y: 10, scale: 0.99 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 6, scale: 0.99 }}
+                transition={{ type: 'spring', stiffness: 340, damping: 30 }}
+              >
               <p>
                 Backup válido: <strong>{pending.clients.length} cliente(s)</strong> e{' '}
                 <strong>{pending.projects.length} projeto(s)</strong>
@@ -299,26 +344,37 @@ function Settings({ clients, projects, onImportData, onClearData }) {
                 <button type="button" className="ghost-button" onClick={() => setPending(null)}>
                   Cancelar
                 </button>
-                <button type="button" className="primary-button" onClick={applyImport}>
+                <motion.button
+                  type="button"
+                  className="primary-button"
+                  onClick={applyImport}
+                  whileTap={{ scale: 0.98 }}
+                >
                   Importar backup
-                </button>
+                </motion.button>
               </div>
-            </div>
-          )}
-        </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </motion.div>
 
-        <div className="settings-card danger">
+        <motion.div className="settings-card danger" variants={riseItem}>
           <div className="panel-title">ZONA DE PERIGO</div>
           <p className="settings-note">
             Apaga clientes e projetos deste navegador. Não afeta o código no GitHub nem
             backups que você já exportou.
           </p>
-          <button type="button" className="ghost-button danger full" onClick={clearAllData}>
+          <motion.button
+            type="button"
+            className="ghost-button danger full"
+            onClick={clearAllData}
+            whileTap={{ scale: 0.98 }}
+          >
             Apagar dados locais
-          </button>
-        </div>
-      </section>
-    </div>
+          </motion.button>
+        </motion.div>
+      </motion.section>
+    </motion.div>
   )
 }
 

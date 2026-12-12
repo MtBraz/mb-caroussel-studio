@@ -1,6 +1,9 @@
 
 import { useEffect, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import './Clients.css'
+import { CountUp } from './feedback'
+import { riseItem, spotlightMove, staggerContainer, useFeedback } from './anim'
 
 const STORAGE_KEY = 'mb-carousel-clients'
 
@@ -18,6 +21,7 @@ const emptyClient = {
 }
 
 function Clients() {
+  const { toast } = useFeedback()
   const [clients, setClients] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []
@@ -92,11 +96,13 @@ function Clients() {
 
     setModalOpen(false)
     setForm(emptyClient)
+    toast(editingId ? 'Cliente atualizado.' : 'Cliente cadastrado.')
   }
 
   function deleteClient(id) {
     if (!window.confirm('Deseja realmente excluir este cliente?')) return
     setClients(previous => previous.filter(client => client.id !== id))
+    toast('Cliente excluído.')
   }
 
   const filteredClients = clients.filter(client =>
@@ -106,38 +112,49 @@ function Clients() {
   )
 
   return (
-    <div className="clients-page">
-      <div className="clients-heading">
+    <motion.div
+      className="clients-page"
+      variants={staggerContainer}
+      initial="hidden"
+      animate="show"
+    >
+      <motion.div className="clients-heading" variants={riseItem}>
         <div>
           <div className="eyebrow">GESTÃO DE CONTAS</div>
           <h1>Seus clientes.</h1>
           <p>Organize marcas, identidades visuais e diretrizes criativas.</p>
         </div>
 
-        <button className="primary-button" onClick={openNew}>
+        <motion.button className="primary-button" onClick={openNew} whileTap={{ scale: 0.98 }}>
           + Novo cliente
-        </button>
-      </div>
+        </motion.button>
+      </motion.div>
 
-      <div className="clients-overview">
-        <div className="client-metric">
+      <motion.div className="clients-overview" variants={staggerContainer}>
+        <motion.div className="client-metric spotlight" variants={riseItem} onMouseMove={spotlightMove}>
           <span>CLIENTES CADASTRADOS</span>
-          <strong>{String(clients.length).padStart(2, '0')}</strong>
+          <strong>
+            <CountUp value={clients.length} />
+          </strong>
           <small>Contas no seu workspace</small>
-        </div>
-        <div className="client-metric">
+        </motion.div>
+        <motion.div className="client-metric spotlight" variants={riseItem} onMouseMove={spotlightMove}>
           <span>IDENTIDADES VISUAIS</span>
-          <strong>{String(clients.length).padStart(2, '0')}</strong>
+          <strong>
+            <CountUp value={clients.length} />
+          </strong>
           <small>Perfis de marca cadastrados</small>
-        </div>
-        <div className="client-metric">
+        </motion.div>
+        <motion.div className="client-metric spotlight" variants={riseItem} onMouseMove={spotlightMove}>
           <span>SEGMENTOS</span>
-          <strong>{new Set(clients.map(c => c.niche).filter(Boolean)).size.toString().padStart(2, '0')}</strong>
+          <strong>
+            <CountUp value={new Set(clients.map(c => c.niche).filter(Boolean)).size} />
+          </strong>
           <small>Nichos atendidos</small>
-        </div>
-      </div>
+        </motion.div>
+      </motion.div>
 
-      <div className="clients-toolbar">
+      <motion.div className="clients-toolbar" variants={riseItem}>
         <div>
           <h2>Carteira de clientes</h2>
           <span>{clients.length} marcas cadastradas</span>
@@ -148,12 +165,18 @@ function Clients() {
           value={search}
           onChange={event => setSearch(event.target.value)}
         />
-      </div>
+      </motion.div>
 
       {filteredClients.length > 0 ? (
-        <div className="clients-grid">
+        <motion.div className="clients-grid" variants={staggerContainer}>
           {filteredClients.map(client => (
-            <article className="client-card" key={client.id}>
+            <motion.article
+              className="client-card spotlight"
+              key={client.id}
+              variants={riseItem}
+              whileHover={{ y: -4 }}
+              onMouseMove={spotlightMove}
+            >
               <div className="client-card-top">
                 <div className="client-logo">
                   {client.logo
@@ -161,7 +184,7 @@ function Clients() {
                     : <span>{client.name.slice(0, 2).toUpperCase()}</span>}
                 </div>
                 <button className="client-edit" onClick={() => openEdit(client)}>
-                  Editar ↗
+                  Editar <span className="btn-arrow">↗</span>
                 </button>
               </div>
 
@@ -184,12 +207,21 @@ function Clients() {
                 <button onClick={() => openEdit(client)}>Identidade visual</button>
                 <button className="delete-client" onClick={() => deleteClient(client.id)}>Excluir</button>
               </div>
-            </article>
+            </motion.article>
           ))}
-        </div>
+        </motion.div>
       ) : (
-        <div className="clients-empty">
-          <div className="empty-symbol">◈</div>
+        <motion.div className="clients-empty" variants={riseItem}>
+          <motion.div
+            className="empty-orbit"
+            aria-hidden="true"
+            animate={{ y: [0, -9, 0] }}
+            transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
+          >
+            <span className="empty-orbit-ring" />
+            <span className="empty-orbit-core">MB</span>
+            <span className="empty-orbit-dot" />
+          </motion.div>
           <h3>{search ? 'Nenhum resultado encontrado.' : 'Sua carteira começa aqui.'}</h3>
           <p>
             {search
@@ -197,18 +229,37 @@ function Clients() {
               : 'Cadastre seu primeiro cliente e configure a identidade visual da marca.'}
           </p>
           {!search && (
-            <button className="primary-button" onClick={openNew}>
+            <motion.button
+              className="primary-button"
+              onClick={openNew}
+              whileTap={{ scale: 0.98 }}
+            >
               + Cadastrar primeiro cliente
-            </button>
+            </motion.button>
           )}
-        </div>
+        </motion.div>
       )}
 
-      {modalOpen && (
-        <div className="client-modal-overlay" onMouseDown={event => {
-          if (event.target === event.currentTarget) setModalOpen(false)
-        }}>
-          <form className="client-modal" onSubmit={saveClient}>
+      <AnimatePresence>
+        {modalOpen && (
+          <motion.div
+            className="client-modal-overlay"
+            onMouseDown={event => {
+              if (event.target === event.currentTarget) setModalOpen(false)
+            }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+          >
+            <motion.form
+              className="client-modal"
+              onSubmit={saveClient}
+              initial={{ opacity: 0, scale: 0.96, y: 14 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: 8 }}
+              transition={{ type: 'spring', stiffness: 340, damping: 30 }}
+            >
             <div className="modal-header">
               <div>
                 <div className="eyebrow">WORKSPACE / CLIENTES</div>
@@ -306,12 +357,15 @@ function Clients() {
 
             <div className="modal-footer">
               <button type="button" className="cancel-button" onClick={() => setModalOpen(false)}>Cancelar</button>
-              <button type="submit" className="primary-button">Salvar cliente</button>
+              <motion.button type="submit" className="primary-button" whileTap={{ scale: 0.98 }}>
+                Salvar cliente
+              </motion.button>
             </div>
-          </form>
-        </div>
-      )}
-    </div>
+            </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
   )
 }
 

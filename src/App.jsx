@@ -1,5 +1,8 @@
 import { useState } from 'react'
+import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import './App.css'
+import { CountUp, FeedbackProvider } from './feedback'
+import { riseItem, spotlightMove, staggerContainer, useFeedback } from './anim'
 import Clients from './Clients'
 import Editor from './Editor'
 import Settings from './Settings'
@@ -78,7 +81,8 @@ function statusClass(status) {
   return 'rascunho'
 }
 
-function App() {
+function AppShell() {
+  const { toast } = useFeedback()
   const [active, setActive] = useState('Dashboard')
   const [projects, setProjects] = useState(() => readStorage(PROJECTS_KEY))
   const [editingId, setEditingId] = useState(null)
@@ -156,6 +160,7 @@ function App() {
     }
     applyProjects([project, ...projects])
     setEditingId(project.id)
+    toast('Carrossel criado — bora montar.')
   }
 
   function updateProject(updated) {
@@ -198,23 +203,41 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
   function renderProjectList(list) {
     if (list.length === 0) {
       return (
-        <div className="empty-state">
-          <div className="empty-symbol">▤</div>
+        <motion.div className="empty-state" variants={riseItem}>
+          <motion.div
+            className="empty-orbit"
+            aria-hidden="true"
+            animate={{ y: [0, -9, 0] }}
+            transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
+          >
+            <span className="empty-orbit-ring" />
+            <span className="empty-orbit-core">MB</span>
+            <span className="empty-orbit-dot" />
+          </motion.div>
           <h3>Nenhum carrossel ainda.</h3>
           <p>
             {clients.length === 0
               ? 'Cadastre um cliente em Clientes para o editor nascer com a identidade da marca — ou crie o primeiro carrossel agora e associe depois.'
               : 'Crie o primeiro carrossel: ele abre direto no editor, já com capa, conteúdo e CTA.'}
           </p>
-          <button className="primary-button" onClick={createProject}>
+          <motion.button
+            className="primary-button"
+            onClick={createProject}
+            whileTap={{ scale: 0.98 }}
+          >
             <span>+</span> Criar primeiro carrossel
-          </button>
-        </div>
+          </motion.button>
+        </motion.div>
       )
     }
 
     return (
-      <div className="project-table">
+      <motion.div
+        className="project-table"
+        variants={staggerContainer}
+        initial="hidden"
+        animate="show"
+      >
         <div className="table-heading">
           <span>PROJETO</span>
           <span>CLIENTE</span>
@@ -224,8 +247,10 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           <span aria-hidden="true" />
         </div>
         {list.map(project => (
-          <div
-            className="project-row"
+          <motion.div
+            variants={riseItem}
+            onMouseMove={spotlightMove}
+            className="project-row spotlight"
             key={project.id}
             role="button"
             tabIndex={0}
@@ -260,50 +285,102 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             >
               Excluir
             </button>
-          </div>
+          </motion.div>
         ))}
-      </div>
+      </motion.div>
     )
   }
 
   function renderDashboard() {
     return (
-      <div className="page-content">
-        <section className="welcome">
-          <div>
+      <motion.div
+        className="page-content"
+        variants={staggerContainer}
+        initial="hidden"
+        animate="show"
+      >
+        <motion.section className="welcome welcome-ambient" variants={riseItem}>
+          <div className="ambient" aria-hidden="true">
+            <span className="ambient-orbit" />
+            <span className="ambient-halftone" />
+          </div>
+          <div className="welcome-copy">
             <div className="eyebrow">{todayLabel}</div>
-            <h1>Seu estúdio criativo.</h1>
+            <h1>
+              Seu estúdio{' '}
+              <span className="grifo">
+                <motion.span
+                  className="grifo-bar"
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ delay: 0.4, duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                />
+                <span className="grifo-text">criativo.</span>
+              </span>
+            </h1>
             <p>Do gancho ao PNG exportado em 1080×1350, na identidade de cada cliente.</p>
           </div>
-          <button className="primary-button" onClick={createProject}>
+          <motion.button
+            className="primary-button"
+            onClick={createProject}
+            whileTap={{ scale: 0.98 }}
+          >
             <span>+</span> Novo carrossel
-          </button>
-        </section>
+          </motion.button>
+        </motion.section>
 
-        <section className="stats-grid">
-          <div className="stat-card">
+        <motion.section className="stats-grid" variants={staggerContainer}>
+          <motion.div
+            className="stat-card spotlight"
+            variants={riseItem}
+            whileHover={{ y: -4 }}
+            onMouseMove={spotlightMove}
+          >
             <div className="stat-label">CARROSSÉIS <span>↗</span></div>
-            <div className="stat-number">{String(projects.length).padStart(2, '0')}</div>
+            <div className="stat-number">
+              <CountUp value={projects.length} />
+            </div>
             <div className="stat-foot">Projetos salvos neste navegador</div>
-          </div>
-          <div className="stat-card">
+          </motion.div>
+          <motion.div
+            className="stat-card spotlight"
+            variants={riseItem}
+            whileHover={{ y: -4 }}
+            onMouseMove={spotlightMove}
+          >
             <div className="stat-label">CONCLUÍDOS <span>✓</span></div>
-            <div className="stat-number">{String(completed).padStart(2, '0')}</div>
+            <div className="stat-number">
+              <CountUp value={completed} />
+            </div>
             <div className="stat-foot">Prontos para publicar</div>
-          </div>
-          <div className="stat-card">
+          </motion.div>
+          <motion.div
+            className="stat-card spotlight"
+            variants={riseItem}
+            whileHover={{ y: -4 }}
+            onMouseMove={spotlightMove}
+          >
             <div className="stat-label">EM EDIÇÃO <span>◷</span></div>
-            <div className="stat-number">{String(inProgress).padStart(2, '0')}</div>
+            <div className="stat-number">
+              <CountUp value={inProgress} />
+            </div>
             <div className="stat-foot">Projetos em andamento</div>
-          </div>
-          <div className="stat-card">
+          </motion.div>
+          <motion.div
+            className="stat-card spotlight"
+            variants={riseItem}
+            whileHover={{ y: -4 }}
+            onMouseMove={spotlightMove}
+          >
             <div className="stat-label">CLIENTES <span>◈</span></div>
-            <div className="stat-number">{String(clients.length).padStart(2, '0')}</div>
+            <div className="stat-number">
+              <CountUp value={clients.length} />
+            </div>
             <div className="stat-foot">Marcas cadastradas</div>
-          </div>
-        </section>
+          </motion.div>
+        </motion.section>
 
-        <section className="projects-section">
+        <motion.section className="projects-section" variants={riseItem}>
           <div className="section-header">
             <div>
               <div className="eyebrow">SEU TRABALHO</div>
@@ -311,57 +388,84 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             </div>
             {projects.length > 0 && (
               <button className="text-button" onClick={() => setActive('Meus carrosséis')}>
-                Ver todos ↗
+                Ver todos <span className="btn-arrow">↗</span>
               </button>
             )}
           </div>
           {renderProjectList(sortedProjects.slice(0, 5))}
-        </section>
+        </motion.section>
 
-        <footer className="footer">
+        <motion.footer className="footer" variants={riseItem}>
           <span>MB CAROUSEL STUDIO © {new Date().getFullYear()}</span>
           <span>1080×1350 · PRONTO PRA POSTAR</span>
-        </footer>
-      </div>
+        </motion.footer>
+      </motion.div>
     )
   }
 
   function renderMyCarousels() {
     return (
-      <div className="page-content">
-        <section className="welcome">
+      <motion.div
+        className="page-content"
+        variants={staggerContainer}
+        initial="hidden"
+        animate="show"
+      >
+        <motion.section className="welcome" variants={riseItem}>
           <div>
             <div className="eyebrow">{todayLabel}</div>
             <h1>Meus carrosséis.</h1>
             <p>Clique num projeto para reabrir no editor. Tudo salva automaticamente.</p>
           </div>
-          <button className="primary-button" onClick={createProject}>
+          <motion.button
+            className="primary-button"
+            onClick={createProject}
+            whileTap={{ scale: 0.98 }}
+          >
             <span>+</span> Novo carrossel
-          </button>
-        </section>
+          </motion.button>
+        </motion.section>
         {renderProjectList(sortedProjects)}
-      </div>
+      </motion.div>
     )
   }
 
   function renderPlaceholder() {
     return (
-      <div className="page-content">
-        <section className="welcome">
+      <motion.div
+        className="page-content"
+        variants={staggerContainer}
+        initial="hidden"
+        animate="show"
+      >
+        <motion.section className="welcome" variants={riseItem}>
           <div>
             <div className="eyebrow">PRÓXIMA FASE</div>
             <h1>{active}.</h1>
           </div>
-        </section>
-        <div className="empty-state">
-          <div className="empty-symbol">◈</div>
+        </motion.section>
+        <motion.div className="empty-state" variants={riseItem}>
+          <motion.div
+            className="empty-orbit"
+            aria-hidden="true"
+            animate={{ y: [0, -9, 0] }}
+            transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
+          >
+            <span className="empty-orbit-ring" />
+            <span className="empty-orbit-core">MB</span>
+            <span className="empty-orbit-dot" />
+          </motion.div>
           <h3>Ainda não existe — e tá tudo bem.</h3>
           <p>{placeholderPages[active]}</p>
-          <button className="primary-button" onClick={createProject}>
+          <motion.button
+            className="primary-button"
+            onClick={createProject}
+            whileTap={{ scale: 0.98 }}
+          >
             <span>+</span> Criar carrossel
-          </button>
-        </div>
-      </div>
+          </motion.button>
+        </motion.div>
+      </motion.div>
     )
   }
 
@@ -376,24 +480,35 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           </div>
         </div>
 
-        <button className="new-button" onClick={createProject}>
+        <motion.button className="new-button" onClick={createProject} whileTap={{ scale: 0.98 }}>
           <span>+</span> Criar carrossel
-        </button>
+        </motion.button>
 
         <nav className="navigation">
           {navigation.map(group => (
             <div className="nav-group" key={group.label}>
               <div className="nav-heading">{group.label}</div>
-              {group.items.map(item => (
-                <button
-                  key={item}
-                  onClick={() => selectPage(item)}
-                  className={`nav-item ${active === item && !editingProject ? 'active' : ''}`}
-                >
-                  <span className="nav-icon">{icons[item]}</span>
-                  {item}
-                </button>
-              ))}
+              {group.items.map(item => {
+                const isActive = active === item && !editingProject
+                return (
+                  <button
+                    key={item}
+                    onClick={() => selectPage(item)}
+                    className={`nav-item ${isActive ? 'active' : ''}`}
+                    aria-current={isActive ? 'page' : undefined}
+                  >
+                    {isActive && (
+                      <motion.span
+                        className="nav-pill"
+                        layoutId="nav-pill"
+                        transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      />
+                    )}
+                    <span className="nav-icon">{icons[item]}</span>
+                    <span className="nav-label">{item}</span>
+                  </button>
+                )
+              })}
             </div>
           ))}
         </nav>
@@ -426,15 +541,33 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           </div>
         </header>
 
-        {storageError && (
-          <div className="storage-warning" role="alert">
+        <AnimatePresence>
+          {storageError && (
+            <motion.div
+              className="storage-warning"
+              role="alert"
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
             O armazenamento do navegador encheu e a última alteração não foi salva.
             Exporte os PNGs importantes e remova imagens de slides ou projetos antigos
-            para liberar espaço — o que já estava salvo continua intacto.
-          </div>
-        )}
+              para liberar espaço — o que já estava salvo continua intacto.
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        {editingProject ? (
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={editingProject ? `editor-${editingProject.id}` : active}
+            className="page-transition"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          >
+            {editingProject ? (
           <Editor
             key={editingProject.id}
             project={editingProject}
@@ -462,11 +595,23 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           renderDashboard()
         ) : active === 'Meus carrosséis' ? (
           renderMyCarousels()
-        ) : (
-          renderPlaceholder()
-        )}
+            ) : (
+              renderPlaceholder()
+            )}
+          </motion.div>
+        </AnimatePresence>
       </main>
     </div>
+  )
+}
+
+function App() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <FeedbackProvider>
+        <AppShell />
+      </FeedbackProvider>
+    </MotionConfig>
   )
 }
 

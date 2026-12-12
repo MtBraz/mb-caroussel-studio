@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import './Editor.css'
+import { riseItem, staggerContainer, useFeedback } from './anim'
 
 const SLIDE_TYPES = ['Capa', 'Conteúdo', 'CTA']
 const STATUSES = ['Rascunho', 'Em edição', 'Concluído']
@@ -1148,6 +1150,7 @@ function drawSlide(canvas, { slide, index, total, client, image }) {
 /* ------------------------------------------------------------------ */
 
 function Editor({ project, clients, onChange, onBack, onGoClients }) {
+  const { toast, confetti } = useFeedback()
   const [selected, setSelected] = useState(0)
   const [exporting, setExporting] = useState(false)
   const [message, setMessage] = useState('')
@@ -1423,11 +1426,12 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
         // Pequena pausa para o navegador aceitar vários downloads seguidos.
         await new Promise(resolve => window.setTimeout(resolve, 350))
       }
-      setMessage(
+      toast(
         indexes.length === 1
-          ? 'PNG exportado em 1080×1350. Confira na pasta de downloads.'
+          ? 'PNG exportado em 1080×1350. Confira nos downloads.'
           : `${indexes.length} PNGs exportados em 1080×1350, numerados em ordem.`,
       )
+      confetti()
     } catch {
       setMessage('Algo deu errado na exportação. Tente de novo.')
     } finally {
@@ -1449,37 +1453,63 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
   }
 
   return (
-    <div className="editor-page">
-      <div className="editor-heading">
+    <motion.div
+      className="editor-page"
+      variants={staggerContainer}
+      initial="hidden"
+      animate="show"
+    >
+      <motion.div className="editor-heading" variants={riseItem}>
         <button type="button" className="back-button" onClick={onBack}>
           ← Meus carrosséis
         </button>
         <div className="editor-heading-actions">
-          <button type="button" className="ghost-button" onClick={openImport}>
+          <motion.button
+            type="button"
+            className="ghost-button"
+            onClick={openImport}
+            whileTap={{ scale: 0.98 }}
+          >
             Importar roteiro
-          </button>
-          <button
+          </motion.button>
+          <motion.button
             type="button"
             className="ghost-button"
             disabled={exporting || !slide}
             onClick={() => exportSlides([slideIndex])}
+            whileTap={{ scale: 0.98 }}
           >
             Exportar slide atual
-          </button>
-          <button
+          </motion.button>
+          <motion.button
             type="button"
             className="primary-button"
             disabled={exporting || slides.length === 0}
             onClick={() => exportSlides(slides.map((_, index) => index))}
+            whileTap={{ scale: 0.98 }}
           >
             {exporting ? 'Exportando…' : 'Exportar todos (PNG)'}
-          </button>
+          </motion.button>
         </div>
-      </div>
+      </motion.div>
 
-      {message && <div className="editor-message" role="status">{message}</div>}
+      <AnimatePresence>
+        {message && (
+          <motion.div
+            key="editor-message"
+            className="editor-message"
+            role="status"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2 }}
+          >
+            {message}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      <div className="editor-meta">
+      <motion.div className="editor-meta" variants={riseItem}>
         <label className="editor-field grow">
           Título do projeto
           <input
@@ -1510,7 +1540,7 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
             ))}
           </select>
         </label>
-      </div>
+      </motion.div>
 
       {clients.length === 0 && (
         <div className="editor-warning">
@@ -1521,7 +1551,7 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
         </div>
       )}
 
-      <div className="editor-layout">
+      <motion.div className="editor-layout" variants={riseItem}>
         <section className="slides-panel" aria-label="Slides">
           <div className="panel-title">
             SLIDES <span>{slides.length}</span>
@@ -2021,16 +2051,30 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
             </button>
           </div>
         </section>
-      </div>
+      </motion.div>
 
-      {importOpen && (
-        <div
-          className="import-overlay"
-          onMouseDown={event => {
-            if (event.target === event.currentTarget) setImportOpen(false)
-          }}
-        >
-          <div className="import-modal" role="dialog" aria-modal="true" aria-label="Importar roteiro">
+      <AnimatePresence>
+        {importOpen && (
+          <motion.div
+            className="import-overlay"
+            onMouseDown={event => {
+              if (event.target === event.currentTarget) setImportOpen(false)
+            }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+          >
+            <motion.div
+              className="import-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Importar roteiro"
+              initial={{ opacity: 0, scale: 0.96, y: 14 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: 8 }}
+              transition={{ type: 'spring', stiffness: 340, damping: 30 }}
+            >
             <div className="import-header">
               <div>
                 <div className="panel-title">IMPORTAR ROTEIRO</div>
@@ -2093,7 +2137,20 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
                   : 'Nenhum slide detectado ainda — confira a separação entre os slides.'}
             </div>
 
-            {importMessage && <div className="editor-message">{importMessage}</div>}
+            <AnimatePresence>
+              {importMessage && (
+                <motion.div
+                  key="import-message"
+                  className="editor-message"
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.18 }}
+                >
+                  {importMessage}
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             <div className="import-options" role="radiogroup" aria-label="Como importar">
               <label className={importMode === 'replace' ? 'selected' : ''}>
@@ -2126,19 +2183,21 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
               <button type="button" className="ghost-button" onClick={() => setImportOpen(false)}>
                 Cancelar
               </button>
-              <button
+              <motion.button
                 type="button"
                 className="primary-button"
                 disabled={parsedImport.slides.length === 0}
                 onClick={applyImport}
+                whileTap={{ scale: 0.98 }}
               >
                 {importMode === 'append' ? 'Adicionar slides' : 'Substituir e importar'}
-              </button>
+              </motion.button>
             </div>
-          </div>
-        </div>
-      )}
-    </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
   )
 }
 

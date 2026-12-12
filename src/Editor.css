@@ -1008,3 +1008,33 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* V5: micro-interações da UI do editor (nunca dentro do slide) */
+.slide-thumb {
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+
+.slide-thumb:hover {
+  transform: translateY(-2px);
+  border-color: var(--lima);
+}
+
+.back-button {
+  transition: transform 0.18s ease;
+}
+
+.back-button:hover {
+  transform: translateX(-3px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide-thumb,
+  .back-button {
+    transition: none;
+  }
+
+  .slide-thumb:hover,
+  .back-button:hover {
+    transform: none;
+  }
+}

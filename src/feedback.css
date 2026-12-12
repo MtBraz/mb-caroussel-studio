@@ -1,0 +1,64 @@
+/* Toast + confete (v5) */
+
+.toast-stack {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  width: min(92vw, 520px);
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--lima);
+  color: var(--offwhite);
+  border-radius: 999px;
+  padding: 12px 20px 12px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+  text-align: left;
+}
+
+.toast-check {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--lima);
+  color: #0a0a0a;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.confetti-layer {
+  position: fixed;
+  left: 50%;
+  bottom: 12vh;
+  z-index: 95;
+  pointer-events: none;
+}
+
+.confetti-piece {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confetti-layer {
+    display: none;
+  }
+}

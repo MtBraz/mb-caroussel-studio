@@ -176,3 +176,18 @@
     font-size: 36px;
   }
 }
+
+/* V5: barra de uso anima por scaleX */
+.settings-usage-bar span {
+  width: 100%;
+  min-width: 0;
+  transform-origin: left center;
+}
+
+.settings-card {
+  transition: border-color 0.2s ease;
+}
+
+.settings-card:hover {
+  border-color: var(--border-strong);
+}

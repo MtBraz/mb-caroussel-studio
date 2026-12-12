@@ -565,3 +565,14 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* V5: hover dos cards */
+.client-card,
+.client-metric {
+  transition: border-color 0.2s ease;
+}
+
+.client-card:hover,
+.client-metric:hover {
+  border-color: var(--lima);
+}
