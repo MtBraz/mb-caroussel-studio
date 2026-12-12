@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import './App.css'
 import Clients from './Clients'
 import Editor from './Editor'
@@ -83,14 +83,25 @@ function App() {
   const [active, setActive] = useState('Dashboard')
   const [projects, setProjects] = useState(() => readStorage(PROJECTS_KEY))
   const [editingId, setEditingId] = useState(null)
+  const [storageError, setStorageError] = useState(false)
 
   // Clientes são lidos direto do localStorage a cada renderização,
   // para refletir cadastros feitos na página de Clientes.
   const clients = readStorage(CLIENTS_KEY)
 
-  useEffect(() => {
-    localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects))
-  }, [projects])
+  // Salva junto com cada alteração. Se o armazenamento encher (geralmente
+  // imagens de slides), a versão salva anteriormente continua intacta no
+  // navegador e mostramos um aviso em vez de quebrar o app; remover
+  // imagens/projetos libera espaço e o próximo salvamento volta a funcionar.
+  function applyProjects(nextProjects) {
+    setProjects(nextProjects)
+    try {
+      localStorage.setItem(PROJECTS_KEY, JSON.stringify(nextProjects))
+      setStorageError(false)
+    } catch {
+      setStorageError(true)
+    }
+  }
 
   const editingProject = projects.find(project => project.id === editingId) || null
 
@@ -106,19 +117,17 @@ function App() {
       createdAt: now,
       updatedAt: now,
     }
-    setProjects(previous => [project, ...previous])
+    applyProjects([project, ...projects])
     setEditingId(project.id)
   }
 
   function updateProject(updated) {
-    setProjects(previous =>
-      previous.map(project => (project.id === updated.id ? updated : project)),
-    )
+applyProjects(projects.map(project => (project.id === updated.id ? updated : project)))
   }
 
   function deleteProject(project) {
     if (!window.confirm(`Excluir o carrossel "${project.title || 'Sem título'}"? Essa ação não tem volta.`)) return
-    setProjects(previous => previous.filter(item => item.id !== project.id))
+    applyProjects(projects.filter(item => item.id !== project.id))
     if (editingId === project.id) setEditingId(null)
   }
 
@@ -379,6 +388,14 @@ function App() {
             <div className="top-avatar">MB</div>
           </div>
         </header>
+
+        {storageError && (
+          <div className="storage-warning" role="alert">
+            O armazenamento do navegador encheu e a última alteração não foi salva.
+            Exporte os PNGs importantes e remova imagens de slides ou projetos antigos
+            para liberar espaço — o que já estava salvo continua intacto.
+          </div>
+        )}
 
         {editingProject ? (
           <Editor
