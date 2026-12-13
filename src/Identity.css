@@ -341,3 +341,17 @@
     flex-basis: 100%;
   }
 }
+
+/* v17: alvo de toque do seletor de cor */
+@media (max-width: 820px) {
+  input[type="color"] { min-height: 44px; min-width: 44px; }
+}
+
+/* v17: seletor de cor com alvo >=44px no mobile */
+@media (max-width: 820px) {
+  .identity-color-row input[type='color'] { width: 52px; height: 44px; min-height: 44px; }
+}
+@media (max-width: 820px) {
+  .identity-auto-row { min-height: 44px; }
+  .identity-auto-row input[type='checkbox'] { width: 24px; height: 24px; }
+}

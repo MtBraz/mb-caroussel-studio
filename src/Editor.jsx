@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import './Editor.css'
 import { riseItem, staggerContainer, useFeedback } from './anim'
@@ -1181,6 +1181,9 @@ function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplat
   const [importMode, setImportMode] = useState('replace')
   const [importMessage, setImportMessage] = useState('')
   const fileInputRef = useRef(null)
+  const [playingPreview, setPlayingPreview] = useState(false)
+  const [slideDirection, setSlideDirection] = useState(1)
+  const [lastSlideIndex, setLastSlideIndex] = useState(0)
 
   const client = useMemo(
     () => clients.find(item => item.id === project.clientId) || null,
@@ -1190,6 +1193,21 @@ function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplat
   const slides = project.slides?.length ? project.slides : []
   const slideIndex = Math.min(selected, Math.max(slides.length - 1, 0))
   const slide = slides[slideIndex]
+
+  if (slideIndex !== lastSlideIndex) {
+    setSlideDirection(slideIndex > lastSlideIndex ? 1 : -1)
+    setLastSlideIndex(slideIndex)
+  }
+
+  /* Prévia animada (v17): slides passam sozinhos com transição, tipo
+     Reel. Só prévia na tela — exportação PNG não muda nada. */
+  useEffect(() => {
+    if (!playingPreview || slides.length < 2) return undefined
+    const timer = window.setInterval(() => {
+      setSelected(current => (current + 1) % slides.length)
+    }, 1700)
+    return () => window.clearInterval(timer)
+  }, [playingPreview, slides.length])
 
   const parsedImport = useMemo(() => parseRoteiro(importText), [importText])
 
@@ -1605,12 +1623,21 @@ function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplat
             SLIDES <span>{slides.length}</span>
           </div>
           <div className="slides-list">
+            <AnimatePresence initial={false}>
             {slides.map((item, index) => (
-              <button
+              <motion.button
                 type="button"
                 key={item.id}
+                layout
+                layoutId={`slide-thumb-${item.id}`}
+                initial={{ opacity: 0, scale: 0.94 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.9 }}
+                transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.97 }}
                 className={`slide-thumb ${index === slideIndex ? 'selected' : ''}`}
-                onClick={() => setSelected(index)}
+                onClick={() => { setPlayingPreview(false); setSelected(index) }}
               >
                 {item.image && effectiveImageMode(item) !== 'none' ? (
                   <img
@@ -1628,8 +1655,9 @@ function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplat
                   </small>
                   <strong>{plainTitle(item.title) || 'Sem título'}</strong>
                 </span>
-              </button>
+              </motion.button>
             ))}
+            </AnimatePresence>
           </div>
           <button type="button" className="ghost-button full" onClick={addSlide}>
             + Adicionar slide
@@ -1638,7 +1666,11 @@ function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplat
 
         <section className="preview-panel" aria-label="Pré-visualização">
           {slide && (
-            <div
+            <motion.div
+              key={slide.id}
+              initial={{ opacity: 0, x: slideDirection * 12, scale: 0.99 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
               className={`slide-preview ${isBackground ? 'has-background-image' : ''} ${mode === 'panel' ? 'has-panel-image' : ''}`}
               style={{ background, color: previewText, fontFamily: fontStack(identity.bodyFont), '--slide-accent': accent, '--slide-muted': previewMuted }}
             >
@@ -1785,14 +1817,27 @@ function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplat
                         : 'rgba(10,10,10,0.18)',
                   }}
                 >
-                  <span
-                    style={{ background: accent, width: `${((slideIndex + 1) / slides.length) * 100}%` }}
+                  <motion.span
+                    animate={{ width: `${((slideIndex + 1) / slides.length) * 100}%` }}
+                    transition={{ type: 'spring', stiffness: 260, damping: 30 }}
+                    style={{ background: accent }}
                   />
                 </div>
               </div>
-            </div>
+            </motion.div>
           )}
-          <p className="preview-note">Pré-visualização 4:5 · exportação final em 1080×1350 PNG</p>
+          <div className="preview-actions">
+            <motion.button
+              type="button"
+              className={`ghost-button preview-play ${playingPreview ? 'is-playing' : ''}`}
+              whileTap={{ scale: 0.97 }}
+              onClick={() => setPlayingPreview(current => !current)}
+              aria-pressed={playingPreview}
+            >
+              {playingPreview ? '⏸ Pausar prévia' : '▶ Prévia animada'}
+            </motion.button>
+            <p className="preview-note">Pré-visualização 4:5 · exportação final em 1080×1350 PNG</p>
+          </div>
         </section>
 
         <section className="edit-panel" aria-label="Editar slide">

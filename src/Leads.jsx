@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import './Leads.css'
 import { CountUp } from './feedback'
 import { riseItem, spotlightMove, staggerContainer, useFeedback } from './anim'
@@ -204,6 +204,13 @@ function Leads({ leads, clients, onChangeLeads, onAddClient, onGoClients, onCrea
     return (
       <motion.article
         key={lead.id}
+        layout
+        layoutId={`lead-card-${lead.id}`}
+        initial={{ opacity: 0, scale: 0.96 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.94 }}
+        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+        whileHover={{ y: -2 }}
         className={`lead-card spotlight ${state === 'overdue' ? 'overdue' : ''} ${state === 'today' ? 'due-today' : ''}`}
         variants={riseItem}
         onMouseMove={spotlightMove}
@@ -427,6 +434,7 @@ function Leads({ leads, clients, onChangeLeads, onAddClient, onGoClients, onCrea
           <p>Limpa a busca ou troca a origem pra ver o funil inteiro.</p>
         </motion.div>
       ) : (
+        <LayoutGroup>
         <motion.div className="kanban" variants={riseItem}>
           {STAGES.map(stage => {
             const columnLeads = visibleLeads
@@ -467,7 +475,7 @@ function Leads({ leads, clients, onChangeLeads, onAddClient, onGoClients, onCrea
                   initial="hidden"
                   animate="show"
                 >
-                  {columnLeads.map(renderCard)}
+                  <AnimatePresence>{columnLeads.map(renderCard)}</AnimatePresence>
                   {columnLeads.length === 0 && (
                     <div className="kanban-empty">Arraste um card pra cá</div>
                   )}
@@ -476,6 +484,7 @@ function Leads({ leads, clients, onChangeLeads, onAddClient, onGoClients, onCrea
             )
           })}
         </motion.div>
+        </LayoutGroup>
       )}
 
       <AnimatePresence>

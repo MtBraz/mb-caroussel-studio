@@ -32,6 +32,7 @@ function Calendar({ posts, clients, projects, onChangePosts, onOpenCarousel, foc
   const [statusFilter, setStatusFilter] = useState('todos')
   const [dragId, setDragId] = useState(null)
   const [dropKey, setDropKey] = useState(null)
+  const [navDirection, setNavDirection] = useState(0)
 
   const clientById = useMemo(
     () => new Map(clients.map(client => [client.id, client])),
@@ -68,6 +69,7 @@ function Calendar({ posts, clients, projects, onChangePosts, onOpenCarousel, foc
       : `${formatDayLabel(toKey(days[0]))} — ${formatDayLabel(toKey(days[6]))}`
 
   function navigate(direction) {
+    setNavDirection(direction)
     setCursor(current => {
       if (view === 'mes') return new Date(current.getFullYear(), current.getMonth() + direction, 1)
       return addDays(current, direction * 7)
@@ -356,9 +358,18 @@ function Calendar({ posts, clients, projects, onChangePosts, onOpenCarousel, foc
             ))}
           </div>
         )}
-        <div className={view === 'mes' ? 'cal-month-grid' : 'cal-week-grid'}>
-          {days.map(date => renderDay(date, { compact: view === 'semana' }))}
-        </div>
+        <AnimatePresence mode="popLayout" initial={false} custom={navDirection}>
+          <motion.div
+            key={`${view}-${toKey(days[0])}`}
+            className={view === 'mes' ? 'cal-month-grid' : 'cal-week-grid'}
+            initial={{ opacity: 0, x: navDirection * 36 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: navDirection * -36 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+          >
+            {days.map(date => renderDay(date, { compact: view === 'semana' }))}
+          </motion.div>
+        </AnimatePresence>
         <p className="cal-hint">
           {posts.length === 0
             ? 'Nenhum post agendado ainda. Clica num dia (ou no +) e agenda o primeiro.'

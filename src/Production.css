@@ -335,3 +335,8 @@
 /* v14: selo de aprovação no card do quadro */
 .prod-approval { margin-top: 2px; }
 .prod-approval .approval-chip { font-size: 10px; padding: 4px 10px; }
+
+/* v17: quadro alinhado ao padding da página (14px em telas pequenas) */
+@media (max-width: 480px) {
+  .prod-board { margin: 0 -14px; padding: 0 14px 14px; }
+}

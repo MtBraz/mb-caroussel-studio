@@ -955,3 +955,36 @@
   display: grid;
   gap: 22px;
 }
+
+/* v17: heading e alvo de toque mobile */
+@media (max-width: 820px) {
+  .proposals-heading { min-width: 0; }
+  .proposals-heading > div { min-width: 0; max-width: 100%; }
+  .proposal-period { min-height: 44px; }
+}
+@media (max-width: 380px) {
+  .proposals-heading h1 { font-size: 28px; }
+}
+
+/* v17: grid da página nunca estoura a largura (320px) */
+.proposals-page { grid-template-columns: minmax(0, 1fr); }
+.proposals-page > * { min-width: 0; max-width: 100%; }
+.proposals-overview, .proposals-toolbar, .proposal-list { min-width: 0; }
+@media (max-width: 480px) {
+  .proposals-overview { grid-template-columns: 1fr 1fr; }
+}
+
+/* v17: 320px sem vazamento — tudo encolhe, nada empurra */
+.proposals-overview { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.proposal-metric, .proposal-card, .proposals-toolbar, .proposal-list { min-width: 0; max-width: 100%; }
+.proposal-card-head, .proposal-card-meta, .proposal-card-actions { flex-wrap: wrap; min-width: 0; }
+.proposal-card-title { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .proposals-overview { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .proposal-metric { padding: 14px; }
+  .proposal-metric > strong { font-size: 26px; overflow-wrap: anywhere; }
+}
+.proposal-metric > * { min-width: 0; max-width: 100%; }
+.proposal-period { width: 100%; max-width: 100%; }
+.proposal-status-select { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; }
+.proposal-status-select select { min-width: 0; max-width: 100%; flex: 1 1 140px; }

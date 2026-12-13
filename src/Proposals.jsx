@@ -567,8 +567,11 @@ function Proposals({
               return (
                 <motion.article
                   key={proposal.id}
+                  layout
                   className="proposal-card spotlight"
                   variants={riseItem}
+                  whileHover={{ y: -3 }}
+                  transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                   onMouseMove={spotlightMove}
                 >
                   <div className="proposal-card-head">

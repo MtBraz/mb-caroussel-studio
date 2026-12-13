@@ -32,6 +32,25 @@ export function CountUp({ value, pad = 2 }) {
   return <>{String(shown).padStart(pad, '0')}</>
 }
 
+/* Dinheiro contando até o valor (v17): anima entre valores quando o
+   período muda; reduced-motion mostra direto. Formata via callback. */
+export function MoneyCountUp({ value, format }) {
+  const reduced = useReducedMotion()
+  const [animated, setAnimated] = useState(0)
+  const previous = useRef(0)
+  const shown = reduced ? value : animated
+  useEffect(() => {
+    if (reduced) { previous.current = value; return undefined }
+    const controls = animate(previous.current, value, {
+      duration: 0.65, ease: [0.16, 1, 0.3, 1],
+      onUpdate: latest => setAnimated(latest),
+      onComplete: () => { previous.current = value },
+    })
+    return () => controls.stop()
+  }, [value, reduced])
+  return <>{format(shown)}</>
+}
+
 /* ------------------------------------------------------------------ */
 /* Toast + confete lima                                                */
 /* ------------------------------------------------------------------ */

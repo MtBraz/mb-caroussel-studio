@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import './Production.css'
 import { riseItem, staggerContainer, useFeedback } from './anim'
 import PostModal from './PostModal'
@@ -132,8 +132,15 @@ function Production({ posts, clients, projects, approvals = [], onChangePosts, o
     const progress = checklistProgress(post)
     const linked = projects.some(project => project.id === post.projectId)
     return (
-      <article
+      <motion.article
         key={post.id}
+        layout
+        layoutId={`prod-card-${post.id}`}
+        initial={{ opacity: 0, scale: 0.96 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.94 }}
+        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+        whileHover={{ y: -2 }}
         className={[
           'prod-card',
           overdue ? 'overdue' : '',
@@ -228,7 +235,7 @@ function Production({ posts, clients, projects, approvals = [], onChangePosts, o
             )}
           </div>
         </div>
-      </article>
+      </motion.article>
     )
   }
 
@@ -294,6 +301,7 @@ function Production({ posts, clients, projects, approvals = [], onChangePosts, o
         </select>
       </motion.section>
 
+      <LayoutGroup>
       <motion.section className="prod-board" variants={riseItem}>
         {POST_STATUSES.map(status => {
           const columnPosts = byStatus.get(status) || []
@@ -337,7 +345,7 @@ function Production({ posts, clients, projects, approvals = [], onChangePosts, o
                       : 'Nada aqui com os filtros atuais.'}
                   </div>
                 ) : (
-                  columnPosts.map(renderCard)
+                  <AnimatePresence>{columnPosts.map(renderCard)}</AnimatePresence>
                 )}
               </div>
             </div>
@@ -348,6 +356,7 @@ function Production({ posts, clients, projects, approvals = [], onChangePosts, o
         No desktop, arrasta o card para outra coluna para mudar o estágio. No celular, usa o
         seletor Mover do card. Clica no card para editar checklist, capa e detalhes.
       </p>
+      </LayoutGroup>
 
       <AnimatePresence>
         {form && (

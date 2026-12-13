@@ -34,8 +34,11 @@ function TemplateCard({ template, client, highlighted, onUse, onRename, onDelete
   return (
     <motion.article
       id={`template-${template.id}`}
+      layout
       className={`template-card spotlight ${highlighted ? 'is-highlighted' : ''}`}
       variants={riseItem}
+      whileHover={{ y: -4 }}
+      transition={{ type: 'spring', stiffness: 380, damping: 30 }}
       onMouseMove={spotlightMove}
     >
       <div className="template-strip" aria-hidden="true">

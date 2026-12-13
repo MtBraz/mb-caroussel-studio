@@ -98,9 +98,9 @@ function GlobalSearch({ open, data, onClose, onNavigate }) {
             role="dialog"
             aria-modal="true"
             aria-label="Busca global"
-            initial={{ opacity: 0, y: 16, scale: 0.99 }}
+            initial={{ opacity: 0, y: 22, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10, scale: 0.99 }}
+            exit={{ opacity: 0, y: 12, scale: 0.97 }}
             transition={{ type: 'spring', stiffness: 360, damping: 32 }}
             onClick={event => event.stopPropagation()}
           >
@@ -137,8 +137,11 @@ function GlobalSearch({ open, data, onClose, onNavigate }) {
                       const index = flatIndex
                       const isActive = index === activeIndex
                       return (
-                        <button
+                        <motion.button
                           key={`${item.type}-${item.id}`}
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: Math.min(index * 0.025, 0.25), duration: 0.18 }}
                           type="button"
                           role="option"
                           aria-selected={isActive}
@@ -155,7 +158,7 @@ function GlobalSearch({ open, data, onClose, onNavigate }) {
                             {item.subtitle && <small>{item.subtitle}</small>}
                           </span>
                           <span className="gsearch-item-arrow" aria-hidden="true">→</span>
-                        </button>
+                        </motion.button>
                       )
                     })}
                   </div>

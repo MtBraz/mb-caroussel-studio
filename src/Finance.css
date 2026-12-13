@@ -826,3 +826,8 @@
     font-size: 18px;
   }
 }
+
+/* v17: barras/rankings animados */
+.tx-bar { transform-origin: bottom; will-change: height; }
+.tx-ranking-bar { will-change: width; }
+.tx-row { will-change: transform; }

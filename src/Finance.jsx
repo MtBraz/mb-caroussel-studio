@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import './Finance.css'
-import { riseItem, spotlightMove, staggerContainer, useFeedback } from './anim'
+import { hoverLift, riseItem, spotlightMove, springSnappy, staggerContainer, tapPress, useFeedback } from './anim'
+import { MoneyCountUp } from './feedback'
 import { formatMoney } from './leads'
 import { moneyInputValue, parseMoneyInput } from './proposals'
 import {
@@ -104,13 +105,17 @@ function BarsChart({ buckets, view }) {
             title={`${bucket.label}: recebido ${formatMoney(bucket.received)} · pago ${formatMoney(bucket.paid)}`}
           >
             <div className="tx-bar-pair">
-              <span
+              <motion.span
                 className="tx-bar is-received"
-                style={{ height: `${Math.max(bucket.received ? 4 : 0, (bucket.received / max) * 100)}%` }}
+                initial={{ height: 0 }}
+                animate={{ height: `${Math.max(bucket.received ? 4 : 0, (bucket.received / max) * 100)}%` }}
+                transition={{ ...springSnappy, delay: 0.02 }}
               />
-              <span
+              <motion.span
                 className="tx-bar is-paid"
-                style={{ height: `${Math.max(bucket.paid ? 4 : 0, (bucket.paid / max) * 100)}%` }}
+                initial={{ height: 0 }}
+                animate={{ height: `${Math.max(bucket.paid ? 4 : 0, (bucket.paid / max) * 100)}%` }}
+                transition={{ ...springSnappy, delay: 0.05 }}
               />
             </div>
             <span className="tx-bar-label">
@@ -155,22 +160,20 @@ function RankingChart({ title, groups, emptyText }) {
                 </span>
               </div>
               <div className="tx-ranking-track" aria-hidden="true">
-                <span
-                  className="tx-ranking-bar is-received"
-                  style={{ width: `${(group.received / max) * 100}%` }}
-                />
-                <span
-                  className="tx-ranking-bar is-receivable"
-                  style={{ width: `${(group.receivable / max) * 100}%` }}
-                />
-                <span
-                  className="tx-ranking-bar is-paid"
-                  style={{ width: `${(group.paid / max) * 100}%` }}
-                />
-                <span
-                  className="tx-ranking-bar is-payable"
-                  style={{ width: `${(group.payable / max) * 100}%` }}
-                />
+                {[
+                  ['is-received', group.received],
+                  ['is-receivable', group.receivable],
+                  ['is-paid', group.paid],
+                  ['is-payable', group.payable],
+                ].map(([cls, val], i) => (
+                  <motion.span
+                    key={cls}
+                    className={`tx-ranking-bar ${cls}`}
+                    initial={{ width: 0 }}
+                    animate={{ width: `${(val / max) * 100}%` }}
+                    transition={{ ...springSnappy, delay: i * 0.04 }}
+                  />
+                ))}
               </div>
             </li>
           ))}
@@ -527,22 +530,33 @@ function Finance({
       <motion.section className="tx-period" variants={riseItem}>
         <div className="tx-view-tabs" role="group" aria-label="Visão do período">
           {FINANCE_VIEWS.map(item => (
-            <button
+            <motion.button
               key={item.id}
               type="button"
+              whileTap={tapPress}
               className={view === item.id ? 'active' : ''}
               aria-pressed={view === item.id}
               onClick={() => setView(item.id)}
             >
               {item.label}
-            </button>
+            </motion.button>
           ))}
         </div>
         <div className="tx-period-nav">
           <button type="button" aria-label="Período anterior" onClick={() => setAnchor(shiftAnchor(view, anchor, -1))}>
             ←
           </button>
-          <strong>{periodLabel(view, anchor)}</strong>
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.strong
+              key={`${view}-${anchor}`}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
+              {periodLabel(view, anchor)}
+            </motion.strong>
+          </AnimatePresence>
           <button type="button" aria-label="Próximo período" onClick={() => setAnchor(shiftAnchor(view, anchor, 1))}>
             →
           </button>
@@ -553,45 +567,45 @@ function Finance({
       </motion.section>
 
       <motion.section className="tx-overview" variants={staggerContainer}>
-        <motion.div className="tx-metric spotlight" variants={riseItem} onMouseMove={spotlightMove}>
+        <motion.div className="tx-metric spotlight" variants={riseItem} onMouseMove={spotlightMove} whileHover={hoverLift}>
           <span>FATURAMENTO (RECEBIDO)</span>
-          <strong className="is-received">{formatMoney(totals.received)}</strong>
+          <strong className="is-received">{<MoneyCountUp value={totals.received} format={formatMoney} />}</strong>
           <small>{totals.receivedCount} receita(s) baixada(s)</small>
           <ChangeNote change={change.received} />
         </motion.div>
-        <motion.div className="tx-metric spotlight" variants={riseItem} onMouseMove={spotlightMove}>
+        <motion.div className="tx-metric spotlight" variants={riseItem} onMouseMove={spotlightMove} whileHover={hoverLift}>
           <span>DESPESAS PAGAS</span>
-          <strong className="is-paid">{formatMoney(totals.paid)}</strong>
+          <strong className="is-paid">{<MoneyCountUp value={totals.paid} format={formatMoney} />}</strong>
           <small>{totals.paidCount} despesa(s) baixada(s)</small>
           <ChangeNote change={change.paid} invert />
         </motion.div>
-        <motion.div className="tx-metric spotlight is-profit" variants={riseItem} onMouseMove={spotlightMove}>
+        <motion.div className="tx-metric spotlight is-profit" variants={riseItem} onMouseMove={spotlightMove} whileHover={hoverLift}>
           <span>LUCRO REALIZADO</span>
-          <strong className={totals.profit >= 0 ? 'is-received' : 'is-paid'}>{formatMoney(totals.profit)}</strong>
+          <strong className={totals.profit >= 0 ? 'is-received' : 'is-paid'}>{<MoneyCountUp value={totals.profit} format={formatMoney} />}</strong>
           <small>recebido − pago · pendente fora</small>
           <ChangeNote change={change.profit} />
         </motion.div>
-        <motion.div className="tx-metric spotlight" variants={riseItem} onMouseMove={spotlightMove}>
+        <motion.div className="tx-metric spotlight" variants={riseItem} onMouseMove={spotlightMove} whileHover={hoverLift}>
           <span>A RECEBER</span>
-          <strong>{formatMoney(totals.receivable)}</strong>
+          <strong>{<MoneyCountUp value={totals.receivable} format={formatMoney} />}</strong>
           <small>
             {totals.receivableCount} pendente(s)
             {totals.overdueReceivable > 0 ? ` · ${formatMoney(totals.overdueReceivable)} atrasado` : ''}
           </small>
           <ChangeNote change={change.receivable} />
         </motion.div>
-        <motion.div className="tx-metric spotlight" variants={riseItem} onMouseMove={spotlightMove}>
+        <motion.div className="tx-metric spotlight" variants={riseItem} onMouseMove={spotlightMove} whileHover={hoverLift}>
           <span>A PAGAR</span>
-          <strong>{formatMoney(totals.payable)}</strong>
+          <strong>{<MoneyCountUp value={totals.payable} format={formatMoney} />}</strong>
           <small>
             {totals.payableCount} pendente(s)
             {totals.overduePayable > 0 ? ` · ${formatMoney(totals.overduePayable)} atrasado` : ''}
           </small>
           <ChangeNote change={change.payable} invert />
         </motion.div>
-        <motion.div className="tx-metric spotlight" variants={riseItem} onMouseMove={spotlightMove}>
+        <motion.div className="tx-metric spotlight" variants={riseItem} onMouseMove={spotlightMove} whileHover={hoverLift}>
           <span>TICKET MÉDIO</span>
-          <strong>{totals.ticket === null ? '—' : formatMoney(totals.ticket)}</strong>
+          <strong>{totals.ticket === null ? '—' : <MoneyCountUp value={totals.ticket} format={formatMoney} />}</strong>
           <small>recebido ÷ receitas baixadas</small>
           <ChangeNote change={change.ticket} />
         </motion.div>
@@ -665,8 +679,18 @@ function Finance({
             </button>
           </div>
         ) : (
-          visible.map(tx => (
-            <article key={tx.id} className={`tx-row ${tx.projected ? 'is-projected' : ''} ${effectiveTxStatus(tx) === 'atrasado' ? 'is-overdue' : ''}`}>
+          <AnimatePresence initial={false}>
+          {visible.map((tx, txIndex) => (
+            <motion.article
+              key={tx.id}
+              layout
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, x: -24 }}
+              transition={{ delay: Math.min(txIndex * 0.03, 0.3), type: 'spring', stiffness: 360, damping: 32 }}
+              whileHover={{ x: 3 }}
+              className={`tx-row ${tx.projected ? 'is-projected' : ''} ${effectiveTxStatus(tx) === 'atrasado' ? 'is-overdue' : ''}`}
+            >
               <div className="tx-row-main">
                 <strong>{tx.description}</strong>
                 <small>
@@ -718,8 +742,9 @@ function Finance({
                   </>
                 )}
               </div>
-            </article>
-          ))
+            </motion.article>
+          ))}
+          </AnimatePresence>
         )}
       </motion.section>
 
