@@ -4,7 +4,6 @@ import './Leads.css'
 import { CountUp } from './feedback'
 import { riseItem, spotlightMove, staggerContainer, useFeedback } from './anim'
 import {
-  CLIENTS_KEY,
   OPEN_STAGES,
   ORIGINS,
   STAGES,
@@ -41,7 +40,7 @@ function normalize(text) {
     .replace(/^@/, '')
 }
 
-function Leads({ leads, onChangeLeads, onGoClients }) {
+function Leads({ leads, clients, onChangeLeads, onAddClient, onGoClients }) {
   const { toast, confetti } = useFeedback()
   const [search, setSearch] = useState('')
   const [originFilter, setOriginFilter] = useState('Todas')
@@ -165,14 +164,6 @@ function Leads({ leads, onChangeLeads, onGoClients }) {
   }
 
   function convertToClient(lead) {
-    let clients
-    try {
-      const parsed = JSON.parse(localStorage.getItem(CLIENTS_KEY))
-      clients = Array.isArray(parsed) ? parsed : []
-    } catch {
-      clients = []
-    }
-
     const existing = clients.find(
       client =>
         normalize(client.name) === normalize(lead.name) ||
@@ -184,7 +175,7 @@ function Leads({ leads, onChangeLeads, onGoClients }) {
     let clientId = existing?.id
     if (!existing) {
       clientId = crypto.randomUUID()
-      const client = {
+      onAddClient({
         id: clientId,
         name: lead.name,
         instagram: lead.instagram || '',
@@ -197,13 +188,7 @@ function Leads({ leads, onChangeLeads, onGoClients }) {
         notes: `Virou cliente pelo CRM (origem: ${lead.origin || '—'}${lead.service ? ` · serviço: ${lead.service}` : ''}). Ajuste cores e identidade aqui.`,
         logo: '',
         createdAt: new Date().toISOString(),
-      }
-      try {
-        localStorage.setItem(CLIENTS_KEY, JSON.stringify([...clients, client]))
-      } catch {
-        toast('Não coube no armazenamento — cliente não criado. Faça backup e libere espaço.')
-        return
-      }
+      })
     }
 
     updateLead({ ...lead, convertedClientId: clientId })

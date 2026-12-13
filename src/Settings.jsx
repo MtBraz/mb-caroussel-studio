@@ -179,7 +179,7 @@ function Settings({ clients, projects, leads, onImportData, onClearData }) {
 
   function clearAllData() {
     const first = window.confirm(
-      'Apagar TODOS os clientes, projetos e leads salvos neste navegador? Exporte um backup antes se quiser guardar.',
+      'Apagar TODOS os clientes, projetos e leads da sua conta, na nuvem e neste navegador? Exporte um backup antes se quiser guardar.',
     )
     if (!first) return
     const typed = window.prompt('Para confirmar, digite APAGAR:')
@@ -205,15 +205,15 @@ function Settings({ clients, projects, leads, onImportData, onClearData }) {
         <div>
           <div className="eyebrow">SISTEMA</div>
           <h1>Configurações.</h1>
-          <p>Backup dos seus dados e uso do armazenamento deste navegador.</p>
+          <p>Backup dos seus dados e uso do armazenamento local.</p>
         </div>
       </motion.section>
 
       <motion.div className="settings-warning" variants={riseItem}>
-        <strong>Onde seus dados moram:</strong> clientes, projetos, leads e imagens ficam só no
-        navegador deste aparelho (localStorage). Mesmo com o site publicado, ninguém que
-        abrir o link vê os seus dados — e eles não sincronizam entre aparelhos. O backup
-        abaixo é a forma de guardar e levar tudo para outro navegador.
+        <strong>Onde seus dados moram:</strong> clientes, projetos, leads e imagens sincronizam
+        com a sua conta na nuvem (Supabase) e também ficam em cópia local neste navegador.
+        Cada usuário só enxerga os próprios dados. O backup abaixo continua sendo sua cópia
+        extra, fora da nuvem.
       </motion.div>
 
       <AnimatePresence>
@@ -392,7 +392,7 @@ function Settings({ clients, projects, leads, onImportData, onClearData }) {
         <motion.div className="settings-card danger" variants={riseItem}>
           <div className="panel-title">ZONA DE PERIGO</div>
           <p className="settings-note">
-            Apaga clientes, projetos e leads deste navegador. Não afeta o código no GitHub nem
+            Apaga clientes, projetos e leads da sua conta (nuvem e cópia local). Não afeta o código no GitHub nem
             backups que você já exportou.
           </p>
           <motion.button
@@ -401,7 +401,7 @@ function Settings({ clients, projects, leads, onImportData, onClearData }) {
             onClick={clearAllData}
             whileTap={{ scale: 0.98 }}
           >
-            Apagar dados locais
+            Apagar todos os dados
           </motion.button>
         </motion.div>
       </motion.section>

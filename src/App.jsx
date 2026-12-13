@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import './App.css'
 import { CountUp, FeedbackProvider } from './feedback'
@@ -7,6 +7,8 @@ import Clients from './Clients'
 import Editor from './Editor'
 import Leads from './Leads'
 import Settings from './Settings'
+import Login, { ConfigMissing } from './Login'
+import { getSupabase, isConfigured, isEmptyData, pullAll, pushDiff } from './cloud.js'
 import {
   LEADS_KEY,
   dueLeads,
@@ -93,22 +95,146 @@ function statusClass(status) {
   return 'rascunho'
 }
 
-function AppShell() {
+function AppShell({ session, onSignOut }) {
   const { toast } = useFeedback()
   const [active, setActive] = useState('Dashboard')
+  const [clients, setClients] = useState(() => readStorage(CLIENTS_KEY))
   const [projects, setProjects] = useState(() => readStorage(PROJECTS_KEY))
   const [leads, setLeads] = useState(() => readLeads())
   const [editingId, setEditingId] = useState(null)
   const [storageError, setStorageError] = useState(false)
+  // carregando | salvo | salvando | erro
+  const [syncStatus, setSyncStatus] = useState('carregando')
 
-  // Clientes são lidos direto do localStorage a cada renderização,
-  // para refletir cadastros feitos na página de Clientes.
-  const clients = readStorage(CLIENTS_KEY)
+  const supabase = getSupabase()
+  const userId = session.user.id
+  // Foto do que ja esta confirmado na nuvem; o push envia so a diferenca.
+  const syncedRef = useRef(null)
+  const dataRef = useRef({ clients, projects, leads })
+  useEffect(() => { dataRef.current = { clients, projects, leads } })
+  const syncTimer = useRef(null)
+  const initialSyncDone = useRef(false)
+
+  function writeLocal(data) {
+    try {
+      localStorage.setItem(CLIENTS_KEY, JSON.stringify(data.clients))
+      localStorage.setItem(PROJECTS_KEY, JSON.stringify(data.projects))
+      localStorage.setItem(LEADS_KEY, JSON.stringify(data.leads))
+      setStorageError(false)
+      return true
+    } catch {
+      setStorageError(true)
+      return false
+    }
+  }
+
+  function setAllData(data) {
+    setClients(data.clients)
+    setProjects(data.projects)
+    setLeads(data.leads)
+    writeLocal(data)
+  }
+
+  async function flushSync() {
+    if (!syncedRef.current) return true
+    const next = dataRef.current
+    if (JSON.stringify(next) === JSON.stringify(syncedRef.current)) {
+      setSyncStatus('salvo')
+      return true
+    }
+    setSyncStatus('salvando')
+    try {
+      await pushDiff(supabase, userId, syncedRef.current, next)
+      syncedRef.current = JSON.parse(JSON.stringify(next))
+      setSyncStatus('salvo')
+      return true
+    } catch {
+      setSyncStatus('erro')
+      return false
+    }
+  }
+
+  function scheduleSync() {
+    if (!initialSyncDone.current) return
+    setSyncStatus('salvando')
+    clearTimeout(syncTimer.current)
+    syncTimer.current = setTimeout(flushSync, 800)
+  }
+
+  // Ao logar: a nuvem e a fonte. Se a nuvem estiver vazia e houver
+  // dados locais (uso anterior a v7), sobe o local — migracao sem
+  // perder nada. Conflitos entre aparelhos: ultima escrita vence.
+  useEffect(() => {
+    let cancelled = false
+    async function initialSync() {
+      setSyncStatus('carregando')
+      try {
+        const cloud = await pullAll(supabase)
+        if (cancelled) return
+        // Dados locais tem dono: se foram deixados por OUTRA conta neste
+        // navegador, nunca migram para a conta atual — a nuvem manda.
+        const localOwner = localStorage.getItem('mb-carousel-owner')
+        const local = localOwner && localOwner !== userId
+          ? { clients: [], projects: [], leads: [] }
+          : dataRef.current
+        if (isEmptyData(cloud) && !isEmptyData(local)) {
+          await pushDiff(supabase, userId, { clients: [], projects: [], leads: [] }, local)
+          syncedRef.current = JSON.parse(JSON.stringify(local))
+          toast('Seus dados locais foram migrados para a nuvem. Agora loga de qualquer aparelho que tá tudo lá.')
+        } else {
+          setAllData(cloud)
+          syncedRef.current = JSON.parse(JSON.stringify(cloud))
+        }
+        try { localStorage.setItem('mb-carousel-owner', userId) } catch { /* sem storage */ }
+        initialSyncDone.current = true
+        setSyncStatus('salvo')
+      } catch {
+        if (!cancelled) {
+          setSyncStatus('erro')
+          toast('Não consegui falar com a nuvem agora. Seus dados locais continuam aqui — recarrega a página para tentar de novo.')
+        }
+      }
+    }
+    initialSync()
+    return () => {
+      cancelled = true
+      clearTimeout(syncTimer.current)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId])
+
+  async function handleSignOut() {
+    clearTimeout(syncTimer.current)
+    const flushed = await flushSync()
+    if (!flushed && !window.confirm('Há alterações que não subiram para a nuvem. Sair mesmo assim? Elas ficam neste navegador, presas à sua conta.')) return
+    if (flushed) {
+      // Tudo na nuvem: limpa a copia local para a proxima conta neste
+      // navegador nao ver (nem herdar) os seus dados.
+      try {
+        localStorage.removeItem(CLIENTS_KEY)
+        localStorage.removeItem(PROJECTS_KEY)
+        localStorage.removeItem(LEADS_KEY)
+        localStorage.removeItem('mb-carousel-owner')
+      } catch { /* sem storage */ }
+    }
+    await onSignOut()
+  }
 
   // Salva junto com cada alteração. Se o armazenamento encher (geralmente
   // imagens de slides), a versão salva anteriormente continua intacta no
   // navegador e mostramos um aviso em vez de quebrar o app; remover
   // imagens/projetos libera espaço e o próximo salvamento volta a funcionar.
+  function applyClients(nextClients) {
+    setClients(nextClients)
+    try {
+      localStorage.setItem(CLIENTS_KEY, JSON.stringify(nextClients))
+      setStorageError(false)
+    } catch {
+      setStorageError(true)
+    }
+    scheduleSync()
+  }
+
   function applyProjects(nextProjects) {
     setProjects(nextProjects)
     try {
@@ -117,6 +243,7 @@ function AppShell() {
     } catch {
       setStorageError(true)
     }
+    scheduleSync()
   }
 
   function applyLeads(nextLeads) {
@@ -127,6 +254,7 @@ function AppShell() {
     } catch {
       setStorageError(true)
     }
+    scheduleSync()
   }
 
   // Importação de backup: grava clientes, projetos e leads juntos. Se não
@@ -157,9 +285,11 @@ function AppShell() {
       }
       return false
     }
+    setClients(nextClients)
     setProjects(nextProjects)
     if (nextLeads !== null) setLeads(nextLeads)
     setStorageError(false)
+    scheduleSync()
     return true
   }
 
@@ -171,10 +301,12 @@ function AppShell() {
     } catch {
       // Sem acesso ao armazenamento, ao menos limpa a tela.
     }
+    setClients([])
     setProjects([])
     setLeads([])
     setEditingId(null)
     setStorageError(false)
+    scheduleSync()
   }
 
   const editingProject = projects.find(project => project.id === editingId) || null
@@ -375,7 +507,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             <div className="stat-number">
               <CountUp value={projects.length} />
             </div>
-            <div className="stat-foot">Projetos salvos neste navegador</div>
+            <div className="stat-foot">Projetos salvos na sua conta</div>
           </motion.div>
           <motion.div
             className="stat-card spotlight"
@@ -638,17 +770,27 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
 
         <div className="sidebar-bottom">
           <div className="plan-card">
-            <div className="plan-title">Workspace local</div>
+            <div className="plan-title">Workspace na nuvem</div>
             <div className="plan-description">
-              Clientes, projetos e leads ficam salvos neste navegador. Faça backup em Configurações para não perder nada.
+              Clientes, projetos e leads sincronizam com sua conta. Backup em Configurações continua valendo como cópia extra.
             </div>
+          </div>
+          <div className="sync-status" role="status">
+            <span className={`sync-dot sync-${syncStatus}`} />
+            {syncStatus === 'salvo' && 'Tudo salvo na nuvem'}
+            {syncStatus === 'salvando' && 'Salvando na nuvem…'}
+            {syncStatus === 'carregando' && 'Carregando da nuvem…'}
+            {syncStatus === 'erro' && 'Erro ao sincronizar — dados locais intactos'}
           </div>
           <div className="profile">
             <div className="avatar">MB</div>
-            <div>
+            <div className="profile-info">
               <strong>MB Design</strong>
-              <small>Administrador</small>
+              <small>{session.user.email}</small>
             </div>
+            <button type="button" className="sign-out" onClick={handleSignOut}>
+              Sair
+            </button>
           </div>
         </div>
       </aside>
@@ -659,7 +801,8 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             Workspace <span>/</span> {editingProject ? 'Editor' : active}
           </div>
           <div className="topbar-right">
-            <span className="status-dot" /> Salvamento automático
+            <span className={`status-dot sync-dot sync-${syncStatus}`} />{' '}
+            {syncStatus === 'erro' ? 'Erro ao sincronizar' : 'Salvamento automático'}
             <div className="top-avatar">MB</div>
           </div>
         </header>
@@ -706,11 +849,13 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             }}
           />
         ) : active === 'Clientes' ? (
-          <Clients />
+          <Clients clients={clients} onChangeClients={applyClients} />
         ) : active === 'Leads' ? (
           <Leads
             leads={leads}
+            clients={clients}
             onChangeLeads={applyLeads}
+            onAddClient={client => applyClients([...clients, client])}
             onGoClients={() => setActive('Clientes')}
           />
         ) : active === 'Configurações' ? (
@@ -736,10 +881,42 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
 }
 
 function App() {
+  const supabase = getSupabase()
+  const [session, setSession] = useState(null)
+  const [authLoading, setAuthLoading] = useState(Boolean(supabase))
+
+  useEffect(() => {
+    if (!supabase) return undefined
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session)
+      setAuthLoading(false)
+    })
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession)
+      setAuthLoading(false)
+    })
+    return () => listener.subscription.unsubscribe()
+  }, [supabase])
+
+  async function signOut() {
+    await supabase.auth.signOut()
+    setSession(null)
+  }
+
   return (
     <MotionConfig reducedMotion="user">
       <FeedbackProvider>
-        <AppShell />
+        {!isConfigured() ? (
+          <ConfigMissing />
+        ) : authLoading ? (
+          <div className="login-shell">
+            <div className="auth-loading">CARREGANDO SEU ESTÚDIO…</div>
+          </div>
+        ) : session ? (
+          <AppShell key={session.user.id} session={session} onSignOut={signOut} />
+        ) : (
+          <Login supabase={supabase} />
+        )}
       </FeedbackProvider>
     </MotionConfig>
   )

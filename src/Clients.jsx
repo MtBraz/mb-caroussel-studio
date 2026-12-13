@@ -1,11 +1,9 @@
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import './Clients.css'
 import { CountUp } from './feedback'
 import { riseItem, spotlightMove, staggerContainer, useFeedback } from './anim'
-
-const STORAGE_KEY = 'mb-carousel-clients'
 
 const emptyClient = {
   name: '',
@@ -20,24 +18,14 @@ const emptyClient = {
   logo: '',
 }
 
-function Clients() {
+function Clients({ clients, onChangeClients }) {
   const { toast } = useFeedback()
-  const [clients, setClients] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []
-    } catch {
-      return []
-    }
-  })
+  const setClients = onChangeClients
 
   const [modalOpen, setModalOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [search, setSearch] = useState('')
   const [form, setForm] = useState(emptyClient)
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(clients))
-  }, [clients])
 
   function openNew() {
     setEditingId(null)

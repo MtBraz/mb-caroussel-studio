@@ -682,7 +682,7 @@
   }
 }
 
-/* ---------- V5: animaÃ§Ãµes ---------- */
+/* ---------- V5: animações ---------- */
 
 .page-transition {
   min-height: 0;
@@ -768,7 +768,7 @@ a:focus-visible {
   background: var(--surface);
 }
 
-/* Grifo lima do tÃ­tulo */
+/* Grifo lima do título */
 .grifo {
   position: relative;
   display: inline-block;
@@ -789,7 +789,7 @@ a:focus-visible {
   color: #0a0a0a;
 }
 
-/* Ambiente do dashboard: Ã³rbita + halftone */
+/* Ambiente do dashboard: órbita + halftone */
 .welcome-ambient {
   position: relative;
 }
@@ -1066,4 +1066,49 @@ a:focus-visible {
   .followup-row {
     padding: 13px 14px;
   }
+}
+
+/* ---------- v7: status de sincronização + sair ---------- */
+.sync-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--mute);
+  padding: 0 2px 14px;
+}
+.sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--mute);
+}
+.sync-salvo { background: var(--lima); }
+.sync-salvando, .sync-carregando { background: #ffb84d; }
+.sync-erro { background: var(--danger); }
+.profile-info { min-width: 0; flex: 1; }
+.profile-info small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sign-out {
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--offwhite);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.sign-out:hover { border-color: var(--lima); color: var(--lima); }
+.auth-loading {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: var(--mute);
 }
