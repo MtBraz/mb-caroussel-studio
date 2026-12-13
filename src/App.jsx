@@ -1643,7 +1643,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
               onClick={() => setSearchOpen(true)}
               aria-label="Buscar em todo o Studio (Ctrl+K)"
             >
-              <span aria-hidden="true">⌕</span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.8-3.8" /></svg>
               <span className="topbar-search-label">Buscar</span>
               <kbd>Ctrl K</kbd>
             </button>
@@ -1835,7 +1835,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
       </main>
       {/* Barra inferior (7 itens): Notas, Meus carrosséis, templates,
           identidade e Configurações vão para a folha "Mais". */}
-      <AnimatePresence>
+      <AnimatePresence mode="wait">
         {moreOpen && (
           <motion.div
             className="mobile-more-backdrop"
@@ -1848,11 +1848,15 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
               className="mobile-more-sheet"
               initial={{ y: 40, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 40, opacity: 0 }}
+              exit={{ opacity: 0, transition: { duration: 0.12 } }}
               transition={{ type: 'spring', stiffness: 340, damping: 32 }}
               onClick={event => event.stopPropagation()}
             >
-              <div className="eyebrow">MAIS</div>
+              <div className="mobile-more-handle" aria-hidden="true" />
+              <div className="mobile-more-head">
+                <div className="eyebrow">MAIS</div>
+                <button type="button" className="mobile-more-close" aria-label="Fechar" onClick={() => setMoreOpen(false)}>✕</button>
+              </div>
               <button
                 type="button"
                 className="mobile-more-item"
@@ -1861,7 +1865,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                   setSearchOpen(true)
                 }}
               >
-                <span className="mobile-nav-icon">⌕</span>
+                <span className="mobile-nav-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.8-3.8" /></svg></span>
                 <span>Buscar</span>
               </button>
               {['Financeiro', 'Propostas', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações'].map(

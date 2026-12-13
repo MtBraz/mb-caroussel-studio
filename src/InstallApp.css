@@ -1,0 +1,109 @@
+/* v18 PWA — card "App no celular" (Configurações) */
+.install-card {
+  min-width: 0;
+}
+
+.install-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.install-icon {
+  width: 56px;
+  height: 56px;
+  flex: 0 0 auto;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+}
+
+.install-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.install-copy strong {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.install-copy span {
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.install-button {
+  min-height: 44px;
+  margin-top: 14px;
+  padding: 10px 20px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--offwhite);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  max-width: 100%;
+}
+
+.install-button-primary {
+  width: 100%;
+  border-color: transparent;
+  background: #d8ff3e;
+  color: #0a0a0a;
+}
+
+.install-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.install-update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 14px;
+  min-width: 0;
+}
+
+.install-update span {
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.install-update .install-button {
+  margin-top: 0;
+}
+
+.install-steps {
+  margin: 14px 0 0;
+  padding-left: 22px;
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.install-steps strong {
+  color: var(--offwhite);
+}
+
+.install-hint {
+  margin: 14px 0 0;
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}

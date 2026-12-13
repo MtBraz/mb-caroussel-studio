@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import './Settings.css'
 import { riseItem, spotlightMove, staggerContainer, useFeedback } from './anim'
 import Import2027 from './Import2027'
+import InstallApp from './InstallApp'
 
 const CLIENTS_KEY = 'mb-carousel-clients'
 const PROJECTS_KEY = 'mb-carousel-projects'
@@ -469,6 +470,7 @@ function Settings({ clients, projects, leads, posts, notes, templates, approvals
       </AnimatePresence>
 
       <motion.section className="settings-grid" variants={staggerContainer}>
+        <InstallApp />
         <motion.div className="settings-card spotlight" variants={riseItem} onMouseMove={spotlightMove}>
           <div className="panel-title">PERFIL</div>
           <form onSubmit={saveProfile}>
