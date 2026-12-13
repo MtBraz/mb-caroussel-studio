@@ -1,0 +1,287 @@
+/* Aprovações (v14) — lista no Studio + modal de gerar link. */
+
+.approval-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.approval-filter {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--mute);
+  border-radius: 999px;
+  padding: 9px 16px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  min-height: 40px;
+}
+
+.approval-filter.active {
+  background: var(--lima);
+  border-color: var(--lima);
+  color: #0a0a0a;
+}
+
+.approval-list {
+  display: grid;
+  gap: 14px;
+}
+
+.approval-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 20px;
+  display: grid;
+  gap: 12px;
+}
+
+.approval-card.is-new {
+  border-color: var(--lima);
+  box-shadow: 0 0 0 1px var(--lima) inset;
+}
+
+.approval-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.approval-card-title {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.approval-card-title strong {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.approval-card-title small {
+  color: var(--mute);
+  font-size: 13px;
+}
+
+.approval-chip {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-radius: 999px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  color: var(--mute);
+  white-space: nowrap;
+}
+
+.approval-chip.is-aguardando {
+  color: #ffd23e;
+  border-color: rgba(255, 210, 62, 0.5);
+}
+
+.approval-chip.is-aprovado {
+  background: var(--lima);
+  border-color: var(--lima);
+  color: #0a0a0a;
+}
+
+.approval-chip.is-ajuste {
+  color: var(--danger);
+  border-color: rgba(255, 107, 94, 0.55);
+}
+
+.approval-new-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  background: var(--offwhite);
+  color: #0a0a0a;
+  border-radius: 999px;
+  padding: 6px 10px;
+}
+
+.approval-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  color: var(--mute);
+  font-size: 13px;
+  font-family: var(--font-mono);
+}
+
+.approval-comment {
+  margin: 0;
+  border-left: 3px solid var(--lima);
+  background: var(--surface);
+  border-radius: 0 12px 12px 0;
+  padding: 12px 16px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.approval-suggest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  background: rgba(216, 255, 62, 0.1);
+  border: 1px solid rgba(216, 255, 62, 0.45);
+  border-radius: 14px;
+  padding: 14px 16px;
+  font-size: 14px;
+}
+
+.approval-note {
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.approval-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.approval-card-actions .ghost-button {
+  min-height: 42px;
+}
+
+/* Modal de gerar link */
+.approval-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+  z-index: 90;
+  display: grid;
+  place-items: end center;
+  padding: 0;
+}
+
+@media (min-width: 640px) {
+  .approval-modal-backdrop {
+    place-items: center;
+    padding: 24px;
+  }
+}
+
+.approval-modal {
+  width: min(560px, 100%);
+  max-height: 92dvh;
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  border-radius: 22px 22px 0 0;
+  padding: 26px 22px calc(22px + env(safe-area-inset-bottom));
+  display: grid;
+  gap: 14px;
+}
+
+@media (min-width: 640px) {
+  .approval-modal {
+    border-radius: 22px;
+    padding: 30px;
+  }
+}
+
+.approval-modal h2 {
+  font-size: clamp(26px, 6vw, 36px);
+}
+
+.approval-modal-copy {
+  color: var(--mute);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.approval-modal-copy strong {
+  color: var(--offwhite);
+}
+
+.approval-field {
+  display: grid;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+
+.approval-field select,
+.approval-field input {
+  width: 100%;
+  min-height: 50px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  color: var(--offwhite);
+  padding: 12px 14px;
+  font-size: 16px;
+  font-family: var(--font-body);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.approval-field input {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.approval-modal-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.approval-modal-actions .primary-button {
+  flex: 1 1 220px;
+  justify-content: center;
+  min-height: 52px;
+}
+
+.approval-modal-actions .ghost-button {
+  min-height: 52px;
+  padding-inline: 22px;
+}
+
+.approval-error {
+  background: rgba(255, 107, 94, 0.12);
+  border: 1px solid rgba(255, 107, 94, 0.5);
+  color: #ffb3ab;
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+@media (max-width: 480px) {
+  .approval-card {
+    padding: 16px;
+  }
+
+  .approval-card-actions .ghost-button {
+    flex: 1 1 auto;
+  }
+
+  .approval-suggest .primary-button {
+    width: 100%;
+    justify-content: center;
+    min-height: 50px;
+  }
+}

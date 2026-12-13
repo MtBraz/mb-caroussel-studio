@@ -1170,7 +1170,7 @@ function drawSlide(canvas, { slide, index, total, client, image, logoImage }) {
 /* Editor                                                              */
 /* ------------------------------------------------------------------ */
 
-function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplate }) {
+function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplate, onRequestApproval }) {
   const { toast, confetti } = useFeedback()
   const [selected, setSelected] = useState(0)
   const [exporting, setExporting] = useState(false)
@@ -1500,6 +1500,16 @@ function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplat
           >
             Importar roteiro
           </motion.button>
+          {onRequestApproval && (
+            <motion.button
+              type="button"
+              className="ghost-button"
+              onClick={onRequestApproval}
+              whileTap={{ scale: 0.98 }}
+            >
+              ✓ Pedir aprovação
+            </motion.button>
+          )}
           {onSaveTemplate && (
             <motion.button
               type="button"

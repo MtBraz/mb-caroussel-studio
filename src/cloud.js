@@ -2,14 +2,14 @@ import { createClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js'
 
 /* ------------------------------------------------------------------ */
-/* Cliente Supabase + sincronização clients/projects/leads/posts/notes/templates */
+/* Cliente Supabase + sincronização clients/projects/leads/posts/notes/templates/approvals */
 /*                                                                    */
 /* Cada item vira uma linha: { id, user_id, data (jsonb), updated_at }*/
 /* A regra RLS no banco garante que cada usuário só enxerga as        */
 /* próprias linhas — a chave anon é pública, a proteção é o RLS.      */
 /* ------------------------------------------------------------------ */
 
-export const COLLECTIONS = ['clients', 'projects', 'leads', 'posts', 'notes', 'templates']
+export const COLLECTIONS = ['clients', 'projects', 'leads', 'posts', 'notes', 'templates', 'approvals']
 
 export function isConfigured(url = SUPABASE_URL, key = SUPABASE_ANON_KEY) {
   return (
@@ -58,9 +58,45 @@ export function diffCollection(previous, next) {
   return { upserts, deletes }
 }
 
+/* Approvals (v14) tem colunas próprias além do jsonb: token_hash,
+   expires_at e revoked são a fonte da verdade no banco (é nelas que
+   as funções RPC do portal público conferem o link). Na leitura, as
+   colunas vencem o jsonb; na escrita, sobem espelhadas a partir do
+   item. O token PURO nunca passa por aqui — só o hash. */
+function approvalRow(item, userId, now) {
+  return {
+    id: item.id,
+    user_id: userId,
+    token_hash: item.tokenHash,
+    expires_at: item.expiresAt || null,
+    revoked: Boolean(item.revoked),
+    data: item,
+    updated_at: now,
+  }
+}
+
+function approvalFromRow(row) {
+  return {
+    ...(row.data || {}),
+    id: row.id,
+    tokenHash: row.token_hash,
+    expiresAt: row.expires_at || null,
+    revoked: Boolean(row.revoked),
+  }
+}
+
 export async function pullAll(supabase) {
   const result = {}
   for (const table of COLLECTIONS) {
+    if (table === 'approvals') {
+      const { data, error } = await supabase
+        .from(table)
+        .select('id, data, token_hash, expires_at, revoked, updated_at')
+        .order('updated_at', { ascending: false })
+      if (error) throw error
+      result[table] = (data || []).map(approvalFromRow)
+      continue
+    }
     const { data, error } = await supabase
       .from(table)
       .select('id, data, updated_at')
@@ -76,7 +112,10 @@ export async function pushDiff(supabase, userId, previous, next) {
     const { upserts, deletes } = diffCollection(previous?.[table], next?.[table])
     if (upserts.length > 0) {
       const now = new Date().toISOString()
-      const rows = upserts.map(item => ({ id: item.id, user_id: userId, data: item, updated_at: now }))
+      const rows =
+        table === 'approvals'
+          ? upserts.map(item => approvalRow(item, userId, now))
+          : upserts.map(item => ({ id: item.id, user_id: userId, data: item, updated_at: now }))
       const { error } = await supabase.from(table).upsert(rows, { onConflict: 'user_id,id' })
       if (error) throw error
     }
@@ -93,4 +132,17 @@ export async function pushDiff(supabase, userId, previous, next) {
 
 export function isEmptyData(data) {
   return COLLECTIONS.every(table => !data?.[table]?.length)
+}
+
+/* Só as aprovações, para o botão "Atualizar respostas" e para a
+   abertura da tela Aprovações: a resposta do cliente entra no banco
+   pela função RPC, então é relendo a tabela (como dono) que o Studio
+   fica sabendo. */
+export async function pullApprovals(supabase) {
+  const { data, error } = await supabase
+    .from('approvals')
+    .select('id, data, token_hash, expires_at, revoked, updated_at')
+    .order('updated_at', { ascending: false })
+  if (error) throw error
+  return (data || []).map(approvalFromRow)
 }

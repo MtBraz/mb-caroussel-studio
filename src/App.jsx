@@ -16,8 +16,19 @@ import Templates from './Templates'
 import Identity from './Identity'
 import { TEMPLATES_KEY, projectFromTemplate, readTemplates, templateFromProject } from './templates'
 import GlobalSearch from './GlobalSearch'
+import Approvals, { ApprovalCreateModal, ApprovalStatusChip } from './Approvals'
+import PublicApproval from './PublicApproval'
+import {
+  APPROVALS_KEY,
+  latestApprovalFor,
+  processApprovalResponses,
+  readApprovals,
+  sortApprovals,
+  tokenFromLocation,
+  unseenResponses,
+} from './approvals'
 import Login, { ConfigMissing } from './Login'
-import { getSupabase, isConfigured, isEmptyData, pullAll, pushDiff, translateAuthError } from './cloud.js'
+import { getSupabase, isConfigured, isEmptyData, pullAll, pullApprovals, pushDiff, translateAuthError } from './cloud.js'
 import {
   LEADS_KEY,
   dueLeads,
@@ -33,7 +44,7 @@ const CLIENTS_KEY = 'mb-carousel-clients'
 const PROJECTS_KEY = 'mb-carousel-projects'
 
 const navigation = [
-  { label: 'Workspace', items: ['Dashboard', 'Meus carrosséis', 'Calendário', 'Produção', 'Notas', 'Clientes', 'Leads'] },
+  { label: 'Workspace', items: ['Dashboard', 'Meus carrosséis', 'Calendário', 'Produção', 'Aprovações', 'Notas', 'Clientes', 'Leads'] },
   { label: 'Criação', items: ['Novo carrossel', 'Biblioteca de templates', 'Identidade visual'] },
   { label: 'Sistema', items: ['Configurações'] },
 ]
@@ -43,6 +54,7 @@ const icons = {
   'Meus carrosséis': '▤',
   Calendário: '▦',
   Produção: '▥',
+  Aprovações: '✓',
   Notas: '✎',
   Clientes: '♙',
   Leads: '◎',
@@ -110,6 +122,9 @@ function AppShell({ session, onSignOut }) {
   const [posts, setPosts] = useState(() => readPosts())
   const [notes, setNotes] = useState(() => readNotes())
   const [templates, setTemplates] = useState(() => readTemplates())
+  const [approvals, setApprovals] = useState(() => readApprovals())
+  // Alvo do modal "Pedir aprovação": { project, post } (post pode ser null).
+  const [approvalTarget, setApprovalTarget] = useState(null)
   const [identityClientId, setIdentityClientId] = useState('')
   const [notesClientId, setNotesClientId] = useState('todos')
   const [editingId, setEditingId] = useState(null)
@@ -149,8 +164,8 @@ function AppShell({ session, onSignOut }) {
   const userId = session.user.id
   // Foto do que ja esta confirmado na nuvem; o push envia so a diferenca.
   const syncedRef = useRef(null)
-  const dataRef = useRef({ clients, projects, leads, posts, notes, templates })
-  useEffect(() => { dataRef.current = { clients, projects, leads, posts, notes, templates } })
+  const dataRef = useRef({ clients, projects, leads, posts, notes, templates, approvals })
+  useEffect(() => { dataRef.current = { clients, projects, leads, posts, notes, templates, approvals } })
   const syncTimer = useRef(null)
   const initialSyncDone = useRef(false)
 
@@ -162,6 +177,7 @@ function AppShell({ session, onSignOut }) {
       localStorage.setItem(POSTS_KEY, JSON.stringify(data.posts))
       localStorage.setItem(NOTES_KEY, JSON.stringify(data.notes))
       localStorage.setItem(TEMPLATES_KEY, JSON.stringify(data.templates))
+      localStorage.setItem(APPROVALS_KEY, JSON.stringify(data.approvals || []))
       setStorageError(false)
       return true
     } catch {
@@ -177,6 +193,7 @@ function AppShell({ session, onSignOut }) {
     setPosts(data.posts)
     setNotes(data.notes)
     setTemplates(data.templates)
+    setApprovals(data.approvals || [])
     writeLocal(data)
   }
 
@@ -219,20 +236,35 @@ function AppShell({ session, onSignOut }) {
         // Dados locais tem dono: se foram deixados por OUTRA conta neste
         // navegador, nunca migram para a conta atual — a nuvem manda.
         const localOwner = localStorage.getItem('mb-carousel-owner')
-        const local = localOwner && localOwner !== userId
-          ? { clients: [], projects: [], leads: [], posts: [], notes: [], templates: [] }
-          : dataRef.current
+        const empty = { clients: [], projects: [], leads: [], posts: [], notes: [], templates: [], approvals: [] }
+        const local = localOwner && localOwner !== userId ? empty : dataRef.current
+        let base
         if (isEmptyData(cloud) && !isEmptyData(local)) {
-          await pushDiff(supabase, userId, { clients: [], projects: [], leads: [], posts: [], notes: [], templates: [] }, local)
-          syncedRef.current = JSON.parse(JSON.stringify(local))
+          await pushDiff(supabase, userId, empty, local)
+          base = local
           toast('Seus dados locais foram migrados para a nuvem. Agora loga de qualquer aparelho que tá tudo lá.')
         } else {
-          setAllData(cloud)
-          syncedRef.current = JSON.parse(JSON.stringify(cloud))
+          base = cloud
         }
+        // Resposta do cliente que chegou pelo portal (v14) enquanto o
+        // Studio estava fechado: vira nota + movimentação do post uma
+        // única vez (processedAt), e o diff sobe de volta pra nuvem.
+        const processed = processApprovalResponses(base)
+        const finalData = processed ? { ...base, ...processed } : base
+        setAllData(finalData)
+        dataRef.current = finalData
+        syncedRef.current = JSON.parse(JSON.stringify(base))
         try { localStorage.setItem('mb-carousel-owner', userId) } catch { /* sem storage */ }
         initialSyncDone.current = true
         setSyncStatus('salvo')
+        if (processed) {
+          toast(
+            processed.processed.length === 1
+              ? `Resposta do cliente: "${processed.processed[0].title}" foi ${processed.processed[0].status === 'aprovado' ? 'aprovado ✓' : 'pediu ajuste'}. Confere em Aprovações.`
+              : `${processed.processed.length} respostas de clientes chegaram. Confere em Aprovações.`,
+          )
+          flushSync()
+        }
       } catch {
         if (!cancelled) {
           setSyncStatus('erro')
@@ -262,6 +294,7 @@ function AppShell({ session, onSignOut }) {
         localStorage.removeItem(POSTS_KEY)
         localStorage.removeItem(NOTES_KEY)
         localStorage.removeItem(TEMPLATES_KEY)
+        localStorage.removeItem(APPROVALS_KEY)
         localStorage.removeItem('mb-carousel-owner')
       } catch { /* sem storage */ }
     }
@@ -338,17 +371,101 @@ function AppShell({ session, onSignOut }) {
     scheduleSync()
   }
 
+  function applyApprovals(nextApprovals) {
+    setApprovals(nextApprovals)
+    try {
+      localStorage.setItem(APPROVALS_KEY, JSON.stringify(nextApprovals))
+      setStorageError(false)
+    } catch {
+      setStorageError(true)
+    }
+    scheduleSync()
+  }
+
+  /* Portal de aprovação (v14): abre o modal de gerar link. Sem post
+     explícito (editor/lista), procura o post vinculado mais recente
+     ao projeto para a resposta movimentar o quadro. */
+  function requestApproval(project, post = null) {
+    if (!project) return
+    const linked =
+      post ||
+      [...posts]
+        .filter(item => item.projectId === project.id)
+        .sort((a, b) => String(b.date).localeCompare(String(a.date)))[0] ||
+      null
+    setApprovalTarget({ project, post: linked })
+  }
+
+  function createApproval(approval) {
+    applyApprovals([approval, ...approvals])
+    // Post vinculado entra em Aprovação (se ainda não passou daí).
+    if (approval.postId) {
+      const post = posts.find(item => item.id === approval.postId)
+      if (post && !['Aprovação', 'Pronto', 'Postado'].includes(post.status)) {
+        applyPosts(
+          posts.map(item =>
+            item.id === post.id
+              ? { ...item, status: 'Aprovação', updatedAt: new Date().toISOString() }
+              : item,
+          ),
+        )
+      }
+    }
+  }
+
+  /* Busca respostas novas na nuvem (a resposta entra pela RPC do
+     portal, fora do sync normal). Sobe o pendente antes, relê só
+     approvals e processa o que chegou (nota + post), uma vez só. */
+  async function refreshApprovals() {
+    await flushSync()
+    const cloudApprovals = await pullApprovals(supabase)
+    const current = dataRef.current
+    const processed = processApprovalResponses({
+      approvals: cloudApprovals,
+      posts: current.posts,
+      notes: current.notes,
+    })
+    const nextData = {
+      ...current,
+      approvals: processed ? processed.approvals : cloudApprovals,
+      posts: processed ? processed.posts : current.posts,
+      notes: processed ? processed.notes : current.notes,
+    }
+    if (syncedRef.current) {
+      syncedRef.current = { ...syncedRef.current, approvals: JSON.parse(JSON.stringify(cloudApprovals)) }
+    }
+    setApprovals(nextData.approvals)
+    setPosts(nextData.posts)
+    setNotes(nextData.notes)
+    dataRef.current = nextData
+    writeLocal(nextData)
+    scheduleSync()
+    return processed ? processed.processed.length : 0
+  }
+
+  function movePostToReady(post) {
+    applyPosts(
+      posts.map(item =>
+        item.id === post.id
+          ? { ...item, status: 'Pronto', updatedAt: new Date().toISOString() }
+          : item,
+      ),
+    )
+    toast(`"${post.title}" movido para Pronto ✓`)
+  }
+
   // Importação de backup: grava clientes, projetos e leads juntos. Se não
   // couber no armazenamento, restaura os valores anteriores e avisa — nada
   // fica pela metade. nextLeads === null significa "backup antigo, sem o
   // campo leads": os leads atuais são preservados, nunca apagados.
-  function importData(nextClients, nextProjects, nextLeads, nextPosts, nextNotes, nextTemplates) {
+  function importData(nextClients, nextProjects, nextLeads, nextPosts, nextNotes, nextTemplates, nextApprovals) {
     const previousClients = localStorage.getItem(CLIENTS_KEY)
     const previousProjects = localStorage.getItem(PROJECTS_KEY)
     const previousLeads = localStorage.getItem(LEADS_KEY)
     const previousPosts = localStorage.getItem(POSTS_KEY)
     const previousNotes = localStorage.getItem(NOTES_KEY)
     const previousTemplates = localStorage.getItem(TEMPLATES_KEY)
+    const previousApprovals = localStorage.getItem(APPROVALS_KEY)
     try {
       localStorage.setItem(CLIENTS_KEY, JSON.stringify(nextClients))
       localStorage.setItem(PROJECTS_KEY, JSON.stringify(nextProjects))
@@ -364,6 +481,9 @@ function AppShell({ session, onSignOut }) {
       if (nextTemplates !== null) {
         localStorage.setItem(TEMPLATES_KEY, JSON.stringify(nextTemplates))
       }
+      if (nextApprovals !== null) {
+        localStorage.setItem(APPROVALS_KEY, JSON.stringify(nextApprovals))
+      }
     } catch {
       try {
         if (previousClients === null) localStorage.removeItem(CLIENTS_KEY)
@@ -378,6 +498,8 @@ function AppShell({ session, onSignOut }) {
         else localStorage.setItem(NOTES_KEY, previousNotes)
         if (previousTemplates === null) localStorage.removeItem(TEMPLATES_KEY)
         else localStorage.setItem(TEMPLATES_KEY, previousTemplates)
+        if (previousApprovals === null) localStorage.removeItem(APPROVALS_KEY)
+        else localStorage.setItem(APPROVALS_KEY, previousApprovals)
       } catch {
         // Se nem restaurar couber, o aviso de armazenamento aparece.
         setStorageError(true)
@@ -390,6 +512,7 @@ function AppShell({ session, onSignOut }) {
     if (nextPosts !== null) setPosts(nextPosts)
     if (nextNotes !== null) setNotes(nextNotes)
     if (nextTemplates !== null) setTemplates(nextTemplates)
+    if (nextApprovals !== null) setApprovals(nextApprovals)
     setStorageError(false)
     scheduleSync()
     return true
@@ -403,6 +526,7 @@ function AppShell({ session, onSignOut }) {
       localStorage.removeItem(POSTS_KEY)
       localStorage.removeItem(NOTES_KEY)
       localStorage.removeItem(TEMPLATES_KEY)
+      localStorage.removeItem(APPROVALS_KEY)
     } catch {
       // Sem acesso ao armazenamento, ao menos limpa a tela.
     }
@@ -412,6 +536,7 @@ function AppShell({ session, onSignOut }) {
     setPosts([])
     setNotes([])
     setTemplates([])
+    setApprovals([])
     setEditingId(null)
     setStorageError(false)
     scheduleSync()
@@ -609,6 +734,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
   const dueToday = dueLeads(leads)
   const completed = projects.filter(p => p.status === 'Concluído').length
   const inProgress = projects.filter(p => p.status === 'Em edição').length
+  const unseenApprovalCount = unseenResponses(approvals).length
   const sortedProjects = [...projects].sort(
     (a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0),
   )
@@ -677,7 +803,16 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           >
             <div className="project-name">
               <div className="project-thumbnail">▤</div>
-              <strong>{project.title || 'Sem título'}</strong>
+              <span className="project-name-text">
+                <strong>{project.title || 'Sem título'}</strong>
+                {latestApprovalFor(approvals, { projectId: project.id }) && (
+                  <small className="project-approval">
+                    <ApprovalStatusChip
+                      approval={latestApprovalFor(approvals, { projectId: project.id })}
+                    />
+                  </small>
+                )}
+              </span>
             </div>
             <span className="client-name">{clientName(project)}</span>
             <span>{project.slides?.length || 0}</span>
@@ -688,6 +823,17 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             </span>
             <span className="project-date">{formatDate(project.updatedAt || project.createdAt)}</span>
             <span className="project-actions">
+              <button
+                type="button"
+                className="project-template"
+                aria-label={`Pedir aprovação de ${project.title || 'carrossel'} ao cliente`}
+                onClick={event => {
+                  event.stopPropagation()
+                  requestApproval(project)
+                }}
+              >
+                Aprovação
+              </button>
               <button
                 type="button"
                 className="project-template"
@@ -1001,6 +1147,46 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           )}
         </motion.section>
 
+        <motion.section className="crm-section" variants={riseItem}>
+          <div className="section-header">
+            <div>
+              <div className="eyebrow">APROVAÇÕES · PORTAL DO CLIENTE</div>
+              <h2>Aprovações{unseenApprovalCount > 0 ? ` (${unseenApprovalCount} nova${unseenApprovalCount === 1 ? '' : 's'})` : ''}</h2>
+            </div>
+            <button className="text-button" onClick={() => setActive('Aprovações')}>
+              Abrir Aprovações <span className="btn-arrow">↗</span>
+            </button>
+          </div>
+          {approvals.length > 0 ? (
+            <div className="followup-list">
+              {sortApprovals(approvals).slice(0, 4).map(approval => (
+                <button
+                  key={approval.id}
+                  type="button"
+                  className="followup-row"
+                  onClick={() => setActive('Aprovações')}
+                >
+                  <span className="followup-name">
+                    <strong>{approval.title}</strong>
+                    <small>
+                      {approval.clientName}
+                      {approval.response?.comment?.trim()
+                        ? ` · “${approval.response.comment.trim().slice(0, 80)}”`
+                        : ''}
+                    </small>
+                  </span>
+                  <ApprovalStatusChip approval={approval} />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="followup-empty">
+              Nenhum link de aprovação gerado ainda. Abre um carrossel e clica em "Pedir
+              aprovação" — o cliente responde pelo link, sem login, e a resposta cai aqui.
+            </div>
+          )}
+        </motion.section>
+
         <motion.section className="projects-section" variants={riseItem}>
           <div className="section-header">
             <div>
@@ -1096,6 +1282,14 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                         {production.overdue}
                       </span>
                     )}
+                    {item === 'Aprovações' && unseenApprovalCount > 0 && (
+                      <span
+                        className="nav-badge"
+                        aria-label={`${unseenApprovalCount} resposta(s) nova(s) de aprovação`}
+                      >
+                        {unseenApprovalCount}
+                      </span>
+                    )}
                     {item === 'Leads' && crm.dueToday > 0 && (
                       <span
                         className="nav-badge"
@@ -1115,7 +1309,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           <div className="plan-card">
             <div className="plan-title">Workspace na nuvem</div>
             <div className="plan-description">
-              Clientes, projetos, leads, posts, notas e templates sincronizam com sua conta. Backup em Configurações continua valendo como cópia extra.
+              Clientes, projetos, leads, posts, notas, templates e aprovações sincronizam com sua conta. Backup em Configurações continua valendo como cópia extra.
             </div>
           </div>
           <div className="sync-status" role="status">
@@ -1201,6 +1395,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
               setActive('Clientes')
             }}
             onSaveTemplate={() => saveProjectAsTemplate(editingProject)}
+            onRequestApproval={() => requestApproval(editingProject)}
           />
         ) : active === 'Calendário' ? (
           <Calendar
@@ -1216,8 +1411,23 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             posts={posts}
             clients={clients}
             projects={projects}
+            approvals={approvals}
             onChangePosts={applyPosts}
             onOpenCarousel={openCarouselForPost}
+            onRequestApproval={post => {
+              const project = projects.find(item => item.id === post.projectId)
+              if (project) requestApproval(project, post)
+              else toast('Vincula um carrossel a este post antes de pedir aprovação.')
+            }}
+          />
+        ) : active === 'Aprovações' ? (
+          <Approvals
+            approvals={approvals}
+            posts={posts}
+            onChangeApprovals={applyApprovals}
+            onRefresh={refreshApprovals}
+            onOpenProject={projectId => setEditingId(projectId)}
+            onMovePostToReady={movePostToReady}
           />
         ) : active === 'Notas' ? (
           <Notes
@@ -1255,6 +1465,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             posts={posts}
             notes={notes}
             templates={templates}
+            approvals={approvals}
             profile={profile}
             email={session.user.email}
             onSaveProfile={saveProfile}
@@ -1320,7 +1531,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                 <span className="mobile-nav-icon">⌕</span>
                 <span>Buscar</span>
               </button>
-              {['Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações'].map(
+              {['Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações'].map(
                 item => (
                   <button
                     key={item}
@@ -1333,6 +1544,9 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                   >
                     <span className="mobile-nav-icon">{icons[item]}</span>
                     <span>{item}</span>
+                    {item === 'Aprovações' && unseenApprovalCount > 0 && (
+                      <span className="nav-badge">{unseenApprovalCount}</span>
+                    )}
                   </button>
                 ),
               )}
@@ -1350,7 +1564,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           { page: 'Leads', label: 'Leads' },
           { page: 'Mais', label: 'Mais' },
         ].map(item => {
-          const morePages = ['Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações']
+          const morePages = ['Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações']
           const isActive =
             item.page === 'Mais'
               ? morePages.includes(active) && !editingProject
@@ -1387,10 +1601,30 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                   {production.overdue}
                 </span>
               )}
+              {item.page === 'Mais' && unseenApprovalCount > 0 && (
+                <span
+                  className="mobile-nav-badge"
+                  aria-label={`${unseenApprovalCount} resposta(s) nova(s) de aprovação`}
+                >
+                  {unseenApprovalCount}
+                </span>
+              )}
             </button>
           )
         })}
       </nav>
+      <AnimatePresence>
+        {approvalTarget && (
+          <ApprovalCreateModal
+            project={approvalTarget.project}
+            client={clients.find(client => client.id === approvalTarget.project.clientId) || null}
+            postId={approvalTarget.post?.id || ''}
+            postTitle={approvalTarget.post?.title || ''}
+            onCreate={createApproval}
+            onClose={() => setApprovalTarget(null)}
+          />
+        )}
+      </AnimatePresence>
       <GlobalSearch
         open={searchOpen}
         data={{ clients, leads, posts, notes, projects, templates }}
@@ -1403,6 +1637,16 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
 
 function App() {
   const supabase = getSupabase()
+  // Portal público (v14): link #/aprovar/TOKEN abre a página do
+  // cliente ANTES de qualquer login — quem tem o link não tem conta.
+  const [publicToken, setPublicToken] = useState(() => tokenFromLocation())
+  useEffect(() => {
+    function onHashChange() {
+      setPublicToken(tokenFromLocation())
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
   const [session, setSession] = useState(null)
   const [authLoading, setAuthLoading] = useState(Boolean(supabase))
 
@@ -1427,7 +1671,9 @@ function App() {
   return (
     <MotionConfig reducedMotion="user">
       <FeedbackProvider>
-        {!isConfigured() ? (
+        {publicToken && isConfigured() ? (
+          <PublicApproval supabase={supabase} token={publicToken} />
+        ) : !isConfigured() ? (
           <ConfigMissing />
         ) : authLoading ? (
           <div className="login-shell">

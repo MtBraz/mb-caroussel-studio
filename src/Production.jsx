@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from 'motion/react'
 import './Production.css'
 import { riseItem, staggerContainer, useFeedback } from './anim'
 import PostModal from './PostModal'
+import { ApprovalStatusChip } from './Approvals'
+import { latestApprovalFor } from './approvals'
 import {
   POST_FORMATS,
   POST_STATUSES,
@@ -20,7 +22,7 @@ const FALLBACK_COLOR = '#D8FF3E'
 /* Quadro de produção (v10): os MESMOS posts do calendário, em colunas
    por estágio. Arrastar muda o status e sincroniza; o calendário
    reflete na hora porque é a mesma coleção. */
-function Production({ posts, clients, projects, onChangePosts, onOpenCarousel }) {
+function Production({ posts, clients, projects, approvals = [], onChangePosts, onOpenCarousel, onRequestApproval }) {
   const { toast } = useFeedback()
   const todayKey = toKey(new Date())
   const [form, setForm] = useState(null)
@@ -176,6 +178,13 @@ function Production({ posts, clients, projects, onChangePosts, onOpenCarousel })
                 ? `HOJE${post.time ? ` · ${post.time}` : ''}`
                 : `${formatDayLabel(post.date)}${post.time ? ` · ${post.time}` : ''}`}
           </div>
+          {latestApprovalFor(approvals, { postId: post.id, projectId: post.projectId }) && (
+            <div className="prod-approval">
+              <ApprovalStatusChip
+                approval={latestApprovalFor(approvals, { postId: post.id, projectId: post.projectId })}
+              />
+            </div>
+          )}
           {progress.total > 0 && (
             <div className="prod-check-progress">
               <div className="post-checklist-bar" aria-hidden="true">
@@ -208,6 +217,15 @@ function Production({ posts, clients, projects, onChangePosts, onOpenCarousel })
             >
               {linked ? 'Abrir carrossel ↗' : 'Criar carrossel ↗'}
             </button>
+            {linked && onRequestApproval && (
+              <button
+                type="button"
+                className="prod-open"
+                onClick={() => onRequestApproval(post)}
+              >
+                ✓ Pedir aprovação
+              </button>
+            )}
           </div>
         </div>
       </article>

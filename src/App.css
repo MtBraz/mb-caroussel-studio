@@ -1257,3 +1257,31 @@ a:focus-visible {
   }
   .mobile-more-item.active { border-color: var(--lima); color: var(--lima); }
 }
+
+/* v14: selo de aprovação na lista de projetos */
+.project-name-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.project-approval {
+  display: block;
+}
+.project-approval .approval-chip {
+  font-size: 10px;
+  padding: 3px 9px;
+}
+@media (max-width: 640px) {
+  /* v14: 3 ações na linha do projeto (Aprovação/Template/Excluir)
+     ganham a própria faixa no mobile, sem espremer o título. */
+  .project-row {
+    grid-template-areas:
+      'name name'
+      'meta meta'
+      'delete delete';
+  }
+  .project-actions {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+}
