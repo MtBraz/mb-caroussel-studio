@@ -9,11 +9,12 @@ const PROJECTS_KEY = 'mb-carousel-projects'
 const LEADS_KEY = 'mb-carousel-leads'
 const POSTS_KEY = 'mb-carousel-posts'
 const NOTES_KEY = 'mb-carousel-notes'
+const TEMPLATES_KEY = 'mb-carousel-templates'
 const BACKUP_APP = 'mb-carousel-studio'
-// v4 (v11) inclui notas; v3 inclui posts; v2 inclui leads. Backups
-// antigos, sem o campo leads/posts/notes, continuam válidos: importar
-// um deles NUNCA apaga os leads/posts/notas atuais.
-const BACKUP_VERSION = 4
+// v5 (v13) inclui templates; v4 inclui notas; v3 posts; v2 leads.
+// Backups antigos, sem o campo leads/posts/notes/templates, continuam
+// válidos: importar um deles NUNCA apaga os dados atuais daquela lista.
+const BACKUP_VERSION = 5
 // O localStorage costuma caber ~5 MB por origem.
 const STORAGE_LIMIT_BYTES = 5 * 1024 * 1024
 
@@ -35,7 +36,7 @@ function formatBytes(bytes) {
 function storageUsage() {
   let chars = 0
   try {
-    for (const key of [CLIENTS_KEY, PROJECTS_KEY, LEADS_KEY, POSTS_KEY, NOTES_KEY]) {
+    for (const key of [CLIENTS_KEY, PROJECTS_KEY, LEADS_KEY, POSTS_KEY, NOTES_KEY, TEMPLATES_KEY]) {
       chars += key.length + (localStorage.getItem(key)?.length || 0)
     }
   } catch {
@@ -67,6 +68,9 @@ function validateBackup(data) {
   }
   if (data.notes !== undefined && (!Array.isArray(data.notes) || !data.notes.every(validItem))) {
     return 'Backup inválido: a lista de notas está quebrada.'
+  }
+  if (data.templates !== undefined && (!Array.isArray(data.templates) || !data.templates.every(validItem))) {
+    return 'Backup inválido: a lista de templates está quebrada.'
   }
   return ''
 }
@@ -121,7 +125,7 @@ async function processAvatarFile(file) {
   }
 }
 
-function Settings({ clients, projects, leads, posts, notes, profile, email, onSaveProfile, onChangePassword, onSignOut, onImportData, onClearData, onChangePosts }) {
+function Settings({ clients, projects, leads, posts, notes, templates, profile, email, onSaveProfile, onChangePassword, onSignOut, onImportData, onClearData, onChangePosts }) {
   const { toast } = useFeedback()
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -214,6 +218,7 @@ function Settings({ clients, projects, leads, posts, notes, profile, email, onSa
       leads: readArray(LEADS_KEY),
       posts: readArray(POSTS_KEY),
       notes: readArray(NOTES_KEY),
+      templates: readArray(TEMPLATES_KEY),
     }
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
@@ -228,7 +233,7 @@ function Settings({ clients, projects, leads, posts, notes, profile, email, onSa
     setError('')
     setMessage('')
     toast(
-      `Backup exportado: ${backup.clients.length} cliente(s), ${backup.projects.length} projeto(s), ${backup.leads.length} lead(s), ${backup.posts.length} post(s) e ${backup.notes.length} nota(s). Guarde num lugar seguro.`,
+      `Backup exportado: ${backup.clients.length} cliente(s), ${backup.projects.length} projeto(s), ${backup.leads.length} lead(s), ${backup.posts.length} post(s), ${backup.notes.length} nota(s) e ${backup.templates.length} template(s). Guarde num lugar seguro.`,
     )
   }
 
@@ -259,10 +264,11 @@ function Settings({ clients, projects, leads, posts, notes, profile, email, onSa
         !Array.isArray(pending.leads) ? 'leads' : null,
         !Array.isArray(pending.posts) ? 'posts do calendário' : null,
         !Array.isArray(pending.notes) ? 'notas' : null,
+        !Array.isArray(pending.templates) ? 'templates' : null,
       ].filter(Boolean)
       const ok = window.confirm(
         preserved.length === 0
-          ? 'Substituir TUDO pelos dados do backup? Os clientes, projetos, leads, posts e notas atuais serão apagados. Essa ação não tem volta.'
+          ? 'Substituir TUDO pelos dados do backup? Os clientes, projetos, leads, posts, notas e templates atuais serão apagados. Essa ação não tem volta.'
           : `Substituir pelos dados do backup? Esse backup é antigo e não tem ${preserved.join(' nem ')} — seus ${preserved.join(' e ')} atuais serão PRESERVADOS. Essa ação não tem volta.`,
       )
       if (!ok) return
@@ -290,7 +296,14 @@ function Settings({ clients, projects, leads, posts, notes, profile, email, onSa
       : importMode === 'replace'
         ? pending.notes
         : mergeById(notes, pending.notes)
-    const saved = onImportData(nextClients, nextProjects, nextLeads, nextPosts, nextNotes)
+    // Backup antigo (sem campo templates): null = preservar os templates
+    // atuais, nos dois modos. Backup v5 traz a lista (mesmo vazia).
+    const nextTemplates = !Array.isArray(pending.templates)
+      ? null
+      : importMode === 'replace'
+        ? pending.templates
+        : mergeById(templates, pending.templates)
+    const saved = onImportData(nextClients, nextProjects, nextLeads, nextPosts, nextNotes, nextTemplates)
     if (!saved) {
       setError(
         'O backup não coube no armazenamento deste navegador e nada foi alterado. ' +
@@ -313,16 +326,20 @@ function Settings({ clients, projects, leads, posts, notes, profile, email, onSa
       nextNotes === null
         ? `${notes.length} nota(s) preservada(s) (backup antigo)`
         : `${nextNotes.length} nota(s)`
+    const templatesLabel =
+      nextTemplates === null
+        ? `${templates.length} template(s) preservado(s) (backup antigo)`
+        : `${nextTemplates.length} template(s)`
     toast(
       importMode === 'replace'
-        ? `Backup restaurado: ${nextClients.length} cliente(s), ${nextProjects.length} projeto(s), ${leadsLabel}, ${postsLabel} e ${notesLabel}.`
-        : `Backup mesclado: ${nextClients.length} cliente(s), ${nextProjects.length} projeto(s), ${leadsLabel}, ${postsLabel} e ${notesLabel} neste navegador.`,
+        ? `Backup restaurado: ${nextClients.length} cliente(s), ${nextProjects.length} projeto(s), ${leadsLabel}, ${postsLabel}, ${notesLabel} e ${templatesLabel}.`
+        : `Backup mesclado: ${nextClients.length} cliente(s), ${nextProjects.length} projeto(s), ${leadsLabel}, ${postsLabel}, ${notesLabel} e ${templatesLabel} neste navegador.`,
     )
   }
 
   function clearAllData() {
     const first = window.confirm(
-      'Apagar TODOS os clientes, projetos, leads, posts e notas da sua conta, na nuvem e neste navegador? Exporte um backup antes se quiser guardar.',
+      'Apagar TODOS os clientes, projetos, leads, posts, notas e templates da sua conta, na nuvem e neste navegador? Exporte um backup antes se quiser guardar.',
     )
     if (!first) return
     const typed = window.prompt('Para confirmar, digite APAGAR:')
@@ -353,7 +370,7 @@ function Settings({ clients, projects, leads, posts, notes, profile, email, onSa
       </motion.section>
 
       <motion.div className="settings-warning" variants={riseItem}>
-        <strong>Onde seus dados moram:</strong> clientes, projetos, leads, posts, notas e imagens sincronizam
+        <strong>Onde seus dados moram:</strong> clientes, projetos, leads, posts, notas, templates e imagens sincronizam
         com a sua conta na nuvem (Supabase) e também ficam em cópia local neste navegador.
         Cada usuário só enxerga os próprios dados. O backup abaixo continua sendo sua cópia
         extra, fora da nuvem.
@@ -542,7 +559,7 @@ function Settings({ clients, projects, leads, posts, notes, profile, email, onSa
         <motion.div className="settings-card spotlight" variants={riseItem} onMouseMove={spotlightMove}>
           <div className="panel-title">BACKUP</div>
           <p className="settings-note">
-            Baixa um arquivo JSON com clientes, projetos, leads, posts, notas e imagens. Guarde no Drive, no
+            Baixa um arquivo JSON com clientes, projetos, leads, posts, notas, templates e imagens. Guarde no Drive, no
             e-mail ou num pen drive — é a sua cópia de segurança.
           </p>
           <motion.button
@@ -598,11 +615,16 @@ function Settings({ clients, projects, leads, posts, notes, profile, email, onSa
                 )}
                 {Array.isArray(pending.notes) && (
                   <>
-                    {' '}e <strong>{pending.notes.length} nota(s)</strong>
+                    {', '}<strong>{pending.notes.length} nota(s)</strong>
                   </>
                 )}
-                {(!Array.isArray(pending.leads) || !Array.isArray(pending.posts) || !Array.isArray(pending.notes)) && (
-                  <> — backup antigo: {[!Array.isArray(pending.leads) ? 'leads' : null, !Array.isArray(pending.posts) ? 'posts' : null, !Array.isArray(pending.notes) ? 'notas' : null].filter(Boolean).join(', ')} atuais serão preservados</>
+                {Array.isArray(pending.templates) && (
+                  <>
+                    {' '}e <strong>{pending.templates.length} template(s)</strong>
+                  </>
+                )}
+                {(!Array.isArray(pending.leads) || !Array.isArray(pending.posts) || !Array.isArray(pending.notes) || !Array.isArray(pending.templates)) && (
+                  <> — backup antigo: {[!Array.isArray(pending.leads) ? 'leads' : null, !Array.isArray(pending.posts) ? 'posts' : null, !Array.isArray(pending.notes) ? 'notas' : null, !Array.isArray(pending.templates) ? 'templates' : null].filter(Boolean).join(', ')} atuais serão preservados</>
                 )}
                 {pending.exportedAt
                   ? `, exportado em ${new Date(pending.exportedAt).toLocaleString('pt-BR')}`
@@ -620,7 +642,7 @@ function Settings({ clients, projects, leads, posts, notes, profile, email, onSa
                   <span>
                     <strong>Mesclar</strong>
                     <small>
-                      Junta com os dados atuais. Se o mesmo cliente/projeto/lead/post/nota existir
+                      Junta com os dados atuais. Se o mesmo cliente/projeto/lead/post/nota/template existir
                       nos dois, vale a versão do backup.
                     </small>
                   </span>
@@ -668,7 +690,7 @@ function Settings({ clients, projects, leads, posts, notes, profile, email, onSa
         <motion.div className="settings-card danger" variants={riseItem}>
           <div className="panel-title">ZONA DE PERIGO</div>
           <p className="settings-note">
-            Apaga clientes, projetos, leads, posts e notas da sua conta (nuvem e cópia local). Não afeta o código no GitHub nem
+            Apaga clientes, projetos, leads, posts, notas e templates da sua conta (nuvem e cópia local). Não afeta o código no GitHub nem
             backups que você já exportou.
           </p>
           <motion.button

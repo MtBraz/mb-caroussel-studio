@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import './Editor.css'
 import { riseItem, staggerContainer, useFeedback } from './anim'
+import { fontStack, resolveIdentity } from './identity'
 
 const SLIDE_TYPES = ['Capa', 'Conteúdo', 'CTA']
 const STATUSES = ['Rascunho', 'Em edição', 'Concluído']
@@ -115,6 +116,11 @@ function luminance(hex) {
 
 function textColorFor(background) {
   return luminance(background) > 0.35 ? '#0A0A0A' : '#F2F0EB'
+}
+
+function hexToRgba(hex, alpha) {
+  const { r, g, b } = hexToRgb(hex)
+  return `rgba(${r},${g},${b},${alpha})`
 }
 
 function slugify(text) {
@@ -782,12 +788,12 @@ function wrapTitleTokens(ctx, tokens, maxWidth) {
   return { lines, spaceWidth }
 }
 
-function fitTitle(ctx, text, maxWidth, maxHeight, startSize) {
+function fitTitle(ctx, text, maxWidth, maxHeight, startSize, titleFont = 'Syne') {
   const tokens = titleTokens(text)
   let size = startSize
   let wrapped = { lines: [], spaceWidth: 0 }
   while (size > 40) {
-    ctx.font = `800 ${size}px Syne, Inter, sans-serif`
+    ctx.font = `800 ${size}px ${titleFont}, Syne, Inter, sans-serif`
     wrapped = wrapTitleTokens(ctx, tokens, maxWidth)
     if (wrapped.lines.length * size * 1.04 <= maxHeight) break
     size -= 6
@@ -804,7 +810,7 @@ function drawCover(ctx, img, x, y, width, height, focalY) {
   ctx.drawImage(img, dx, dy, drawWidth, drawHeight)
 }
 
-function drawLayoutContent(ctx, { slide, layout, x, y, width, height, accent, text, muted, background }) {
+function drawLayoutContent(ctx, { slide, layout, x, y, width, height, accent, text, muted, background, bodyFont = 'Inter' }) {
   const dark = luminance(background) <= 0.35
   const panelFill = dark ? 'rgba(242,240,235,0.06)' : 'rgba(10,10,10,0.05)'
   const panelBorder = dark ? 'rgba(242,240,235,0.22)' : 'rgba(10,10,10,0.2)'
@@ -841,13 +847,13 @@ function drawLayoutContent(ctx, { slide, layout, x, y, width, height, accent, te
       ctx.font = '700 34px "JetBrains Mono", monospace'
       ctx.fillText(`${side.symbol} ${String(side.label).toUpperCase()}`, px + 36, y + 66)
       let itemY = y + 138
-      ctx.font = '400 36px Inter, sans-serif'
+      ctx.font = `400 36px ${bodyFont}, Inter, sans-serif`
       for (const item of side.items.slice(0, 6)) {
         const lines = wrapText(ctx, item.label, panelWidth - 118).slice(0, 3)
         ctx.fillStyle = side.color
-        ctx.font = '700 34px Inter, sans-serif'
+        ctx.font = `700 34px ${bodyFont}, Inter, sans-serif`
         ctx.fillText(side.symbol, px + 36, itemY)
-        ctx.font = '400 36px Inter, sans-serif'
+        ctx.font = `400 36px ${bodyFont}, Inter, sans-serif`
         ctx.fillStyle = sideIndex === 1 ? text : muted
         for (const line of lines) {
           if (itemY > y + height - 36) break
@@ -872,7 +878,7 @@ function drawLayoutContent(ctx, { slide, layout, x, y, width, height, accent, te
     const items = parseItemLines(slide.checklistItems).slice(0, 7)
     let itemY = y + 78
     for (const item of items) {
-      ctx.font = '500 40px Inter, sans-serif'
+      ctx.font = `500 40px ${bodyFont}, Inter, sans-serif`
       const lines = wrapText(ctx, item.label, width - 190).slice(0, 2)
       ctx.strokeStyle = accent
       ctx.lineWidth = 3
@@ -881,10 +887,10 @@ function drawLayoutContent(ctx, { slide, layout, x, y, width, height, accent, te
       ctx.stroke()
       if (item.checked) {
         ctx.fillStyle = accent
-        ctx.font = '700 40px Inter, sans-serif'
+        ctx.font = `700 40px ${bodyFont}, Inter, sans-serif`
         ctx.fillText('✓', x + 52, itemY)
       }
-      ctx.font = '500 40px Inter, sans-serif'
+      ctx.font = `500 40px ${bodyFont}, Inter, sans-serif`
       ctx.fillStyle = text
       for (const line of lines) {
         if (itemY > y + height - 30) break
@@ -964,20 +970,25 @@ function drawLayoutContent(ctx, { slide, layout, x, y, width, height, accent, te
   }
 }
 
-function drawSlide(canvas, { slide, index, total, client, image }) {
+function drawSlide(canvas, { slide, index, total, client, image, logoImage }) {
   const ctx = canvas.getContext('2d')
-  const background = client?.secondaryColor || '#0A0A0A'
-  const accent = client?.primaryColor || '#D8FF3E'
+  const identity = resolveIdentity(client)
+  const background = identity.background
+  const accent = identity.accent
   const mode = image ? effectiveImageMode(slide) : 'none'
   const layout = slideLayout(slide)
   const isBackground = mode === 'background'
   const isPanel = mode === 'panel'
-  const text = isBackground ? '#F2F0EB' : textColorFor(background)
+  // Cor de texto manual (v13) vale no fundo da marca; sobre foto de fundo
+  // o texto continua claro para não perder leitura.
+  const text = isBackground ? '#F2F0EB' : identity.text || textColorFor(background)
   const muted = isBackground
     ? 'rgba(242,240,235,0.8)'
-    : luminance(background) > 0.35
-      ? 'rgba(10,10,10,0.62)'
-      : 'rgba(242,240,235,0.66)'
+    : identity.text
+      ? hexToRgba(identity.text, 0.66)
+      : luminance(background) > 0.35
+        ? 'rgba(10,10,10,0.62)'
+        : 'rgba(242,240,235,0.66)'
   const margin = 84
   const contentWidth = EXPORT_WIDTH - margin * 2
 
@@ -1020,7 +1031,7 @@ function drawSlide(canvas, { slide, index, total, client, image }) {
   // Passo numerado: número gigante em Syne antes do título
   if (layout === 'passo') {
     const step = String(slide.stepNumber || index + 1).padStart(2, '0')
-    ctx.font = '800 190px Syne, Inter, sans-serif'
+    ctx.font = `800 190px ${identity.titleFont}, Syne, Inter, sans-serif`
     ctx.fillStyle = accent
     y += 168
     ctx.fillText(step, margin, y)
@@ -1045,8 +1056,9 @@ function drawSlide(canvas, { slide, index, total, client, image }) {
     contentWidth,
     titleMaxHeight,
     startSize,
+    identity.titleFont,
   )
-  ctx.font = `800 ${size}px Syne, Inter, sans-serif`
+  ctx.font = `800 ${size}px ${identity.titleFont}, Syne, Inter, sans-serif`
   y += size
   for (const line of lines) {
     let x = margin
@@ -1064,9 +1076,9 @@ function drawSlide(canvas, { slide, index, total, client, image }) {
   ctx.fillRect(margin, y, 120, 10)
   y += 72
 
-  // Corpo Inter
+  // Corpo na fonte de texto do cliente
   if (slide.body?.trim()) {
-    ctx.font = '400 42px Inter, sans-serif'
+    ctx.font = `400 42px ${identity.bodyFont}, Inter, sans-serif`
     ctx.fillStyle = muted
     const bodyLines = wrapText(ctx, slide.body.trim(), contentWidth)
     for (const line of bodyLines.slice(0, isPanel ? 4 : layout === 'padrao' || layout === 'passo' ? 8 : 2)) {
@@ -1094,6 +1106,7 @@ function drawSlide(canvas, { slide, index, total, client, image }) {
         text,
         muted,
         background: isBackground ? '#0A0A0A' : background,
+        bodyFont: identity.bodyFont,
       })
     }
   }
@@ -1119,14 +1132,22 @@ function drawSlide(canvas, { slide, index, total, client, image }) {
     }
   }
 
-  ctx.font = '600 32px Inter, sans-serif'
+  // Logo do cliente (v13) à esquerda da assinatura, contida sem distorcer.
+  let signatureX = margin
+  if (logoImage?.naturalWidth) {
+    const logoHeight = 58
+    const logoWidth = Math.min(190, (logoImage.naturalWidth / logoImage.naturalHeight) * logoHeight)
+    ctx.drawImage(logoImage, margin, footerY - 46, logoWidth, logoHeight)
+    signatureX = margin + logoWidth + 26
+  }
+  ctx.font = `600 32px ${identity.bodyFont}, Inter, sans-serif`
   ctx.fillStyle = text
   const signature = client?.instagram?.trim() || client?.name || 'MB Design'
-  ctx.fillText(signature, margin, footerY)
+  ctx.fillText(signature, signatureX, footerY)
   if (client?.name && client?.instagram?.trim()) {
-    ctx.font = '400 28px Inter, sans-serif'
+    ctx.font = `400 28px ${identity.bodyFont}, Inter, sans-serif`
     ctx.fillStyle = muted
-    ctx.fillText(client.name, margin, footerY + 42)
+    ctx.fillText(client.name, signatureX, footerY + 42)
   }
 
   ctx.font = '600 30px "JetBrains Mono", monospace'
@@ -1149,7 +1170,7 @@ function drawSlide(canvas, { slide, index, total, client, image }) {
 /* Editor                                                              */
 /* ------------------------------------------------------------------ */
 
-function Editor({ project, clients, onChange, onBack, onGoClients }) {
+function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplate }) {
   const { toast, confetti } = useFeedback()
   const [selected, setSelected] = useState(0)
   const [exporting, setExporting] = useState(false)
@@ -1172,17 +1193,20 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
 
   const parsedImport = useMemo(() => parseRoteiro(importText), [importText])
 
-  const background = client?.secondaryColor || '#0A0A0A'
-  const accent = client?.primaryColor || '#D8FF3E'
+  const identity = resolveIdentity(client)
+  const background = identity.background
+  const accent = identity.accent
   const layout = slide ? slideLayout(slide) : 'padrao'
   const mode = slide ? effectiveImageMode(slide) : 'none'
   const isBackground = mode === 'background'
-  const previewText = isBackground ? '#F2F0EB' : textColorFor(background)
+  const previewText = isBackground ? '#F2F0EB' : identity.text || textColorFor(background)
   const previewMuted = isBackground
     ? 'rgba(242,240,235,0.8)'
-    : luminance(background) > 0.35
-      ? 'rgba(10,10,10,0.62)'
-      : 'rgba(242,240,235,0.66)'
+    : identity.text
+      ? hexToRgba(identity.text, 0.66)
+      : luminance(background) > 0.35
+        ? 'rgba(10,10,10,0.62)'
+        : 'rgba(242,240,235,0.66)'
   const darken = slide ? slideDarken(slide) / 100 : 0.55
   const focalY = slide ? slideFocalY(slide) : 50
   const titleLength = plainTitle(slide?.title).length
@@ -1401,8 +1425,12 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
         document.fonts.load('400 42px Inter'),
         document.fonts.load('600 42px Inter'),
         document.fonts.load('600 30px "JetBrains Mono"'),
+        document.fonts.load(`800 104px "${identity.titleFont}"`),
+        document.fonts.load(`400 42px "${identity.bodyFont}"`),
+        document.fonts.load(`600 42px "${identity.bodyFont}"`),
       ])
       await document.fonts.ready
+      const logoImage = identity.logo ? await loadExportImage(identity.logo) : null
 
       for (const index of indexes) {
         const current = slides[index]
@@ -1411,7 +1439,7 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
         const canvas = document.createElement('canvas')
         canvas.width = EXPORT_WIDTH
         canvas.height = EXPORT_HEIGHT
-        drawSlide(canvas, { slide: current, index, total: slides.length, client, image })
+        drawSlide(canvas, { slide: current, index, total: slides.length, client, image, logoImage })
 
         const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
         if (!blob) throw new Error('Não foi possível gerar o PNG.')
@@ -1472,6 +1500,16 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
           >
             Importar roteiro
           </motion.button>
+          {onSaveTemplate && (
+            <motion.button
+              type="button"
+              className="ghost-button"
+              onClick={onSaveTemplate}
+              whileTap={{ scale: 0.98 }}
+            >
+              Salvar como template
+            </motion.button>
+          )}
           <motion.button
             type="button"
             className="ghost-button"
@@ -1592,7 +1630,7 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
           {slide && (
             <div
               className={`slide-preview ${isBackground ? 'has-background-image' : ''} ${mode === 'panel' ? 'has-panel-image' : ''}`}
-              style={{ background, color: previewText, '--slide-accent': accent, '--slide-muted': previewMuted }}
+              style={{ background, color: previewText, fontFamily: fontStack(identity.bodyFont), '--slide-accent': accent, '--slide-muted': previewMuted }}
             >
               {isBackground && (
                 <>
@@ -1621,12 +1659,13 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
                   </span>
                 )}
                 {layout === 'passo' && (
-                  <div className="preview-step-number" style={{ color: accent }}>
+                  <div className="preview-step-number" style={{ color: accent, fontFamily: fontStack(identity.titleFont) }}>
                     {String(slide.stepNumber || slideIndex + 1).padStart(2, '0')}
                   </div>
                 )}
                 <h2
                   className={`preview-title ${slide.type === 'Capa' ? 'is-cover' : ''} ${titleSizeClass} ${layout !== 'padrao' ? 'is-layout' : ''}`}
+                  style={{ fontFamily: fontStack(identity.titleFont) }}
                 >
                   {renderTitle(slide.title, accent)}
                 </h2>
@@ -1714,11 +1753,14 @@ function Editor({ project, clients, onChange, onBack, onGoClients }) {
                   </div>
                 )}
                 <div className="preview-footer">
-                  <div>
+                  <div className="preview-signature">
+                    {identity.logo && <img className="preview-logo" src={identity.logo} alt="" />}
+                    <span>
                     <strong>{client?.instagram?.trim() || client?.name || 'MB Design'}</strong>
                     {client?.name && client?.instagram?.trim() && (
                       <small style={{ color: previewMuted }}>{client.name}</small>
                     )}
+                    </span>
                   </div>
                   <span className="preview-counter" style={{ color: previewMuted }}>
                     {String(slideIndex + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}

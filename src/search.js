@@ -1,11 +1,14 @@
-/* Busca global (v12) — lógica pura, sem React, para dar pra testar.
-   Busca em clientes, leads, posts, notas e projetos por título/nome,
+/* Busca global (v12, +templates na v13) — lógica pura, sem React.
+   Busca em clientes, leads, posts, notas, projetos e templates por título/nome,
    tags e campos de contexto, ignorando acento e caixa. Resultado:
    grupos por tipo, cada item { type, id, title, subtitle, score }. */
+
+import { SYSTEM_TEMPLATES } from './templates.js'
 
 export const SEARCH_GROUPS = [
   { type: 'post', label: 'Posts' },
   { type: 'project', label: 'Carrosséis' },
+  { type: 'template', label: 'Templates' },
   { type: 'note', label: 'Notas' },
   { type: 'client', label: 'Clientes' },
   { type: 'lead', label: 'Leads' },
@@ -51,7 +54,7 @@ export function searchAll(data, query) {
   const projects = data?.projects || []
   const clientName = id => clients.find(client => client.id === id)?.name || ''
 
-  const byType = { post: [], project: [], note: [], client: [], lead: [] }
+  const byType = { post: [], project: [], template: [], note: [], client: [], lead: [] }
 
   for (const post of posts) {
     const score = scoreMatch(
@@ -91,6 +94,27 @@ export function searchAll(data, query) {
         .join(' · '),
       score,
       sortKey: project.updatedAt || '',
+    })
+  }
+
+  for (const template of [...(data?.templates || []), ...SYSTEM_TEMPLATES]) {
+    const slideText = (template.slides || []).map(slide => slide.title || '').join(' ')
+    const score = scoreMatch(
+      template.name,
+      `${template.description || ''} ${template.category || ''} ${slideText}`,
+      term,
+    )
+    if (score < 0) continue
+    byType.template.push({
+      type: 'template',
+      id: template.id,
+      title: template.name || 'Template sem nome',
+      subtitle: [
+        template.system ? 'Template do sistema' : 'Meu template',
+        `${template.slides?.length || 0} slides`,
+      ].join(' · '),
+      score,
+      sortKey: template.updatedAt || '',
     })
   }
 

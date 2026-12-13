@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import './Clients.css'
 import { CountUp } from './feedback'
 import { riseItem, spotlightMove, staggerContainer, useFeedback } from './anim'
+import { FONT_OPTIONS, compressLogoFile, fontStack } from './identity'
 
 const emptyClient = {
   name: '',
@@ -11,14 +12,18 @@ const emptyClient = {
   niche: '',
   primaryColor: '#111111',
   secondaryColor: '#E8E5DF',
-  font: 'Inter',
+  textColor: '',
+  font: 'Syne',
+  titleFont: 'Syne',
+  bodyFont: 'Inter',
   tone: '',
   audience: '',
   notes: '',
   logo: '',
+  logoUrl: '',
 }
 
-function Clients({ clients, onChangeClients, onOpenNotes, focusItem }) {
+function Clients({ clients, onChangeClients, onOpenNotes, onOpenIdentity, focusItem }) {
   const { toast } = useFeedback()
   const setClients = onChangeClients
 
@@ -46,7 +51,17 @@ function Clients({ clients, onChangeClients, onOpenNotes, focusItem }) {
 
   function openEdit(client) {
     setEditingId(client.id)
-    setForm({ ...emptyClient, ...client })
+    // Normaliza os campos novos da identidade (v13) sem apagar nada do
+    // cadastro antigo: logoUrl espelha logo, fontes têm padrão seguro.
+    setForm({
+      ...emptyClient,
+      ...client,
+      textColor: client.textColor || '',
+      titleFont: client.titleFont || 'Syne',
+      bodyFont: client.bodyFont || 'Inter',
+      logo: client.logoUrl || client.logo || '',
+      logoUrl: client.logoUrl || client.logo || '',
+    })
     setModalOpen(true)
   }
 
@@ -54,23 +69,17 @@ function Clients({ clients, onChangeClients, onOpenNotes, focusItem }) {
     setForm(previous => ({ ...previous, [field]: value }))
   }
 
-  function handleLogo(event) {
+  async function handleLogo(event) {
     const file = event.target.files?.[0]
+    event.target.value = ''
     if (!file) return
-
-    if (!file.type.startsWith('image/')) {
-      alert('Selecione um arquivo de imagem.')
-      return
+    try {
+      // Comprimida com teto (v13): a logo entra leve no cadastro/nuvem.
+      const dataUrl = await compressLogoFile(file)
+      setForm(previous => ({ ...previous, logo: dataUrl, logoUrl: dataUrl }))
+    } catch (logoError) {
+      alert(logoError.message || 'Não consegui processar essa logo. Tenta outra.')
     }
-
-    if (file.size > 1024 * 1024) {
-      alert('A imagem deve ter no máximo 1 MB.')
-      return
-    }
-
-    const reader = new FileReader()
-    reader.onload = () => updateField('logo', reader.result)
-    reader.readAsDataURL(file)
   }
 
   function saveClient(event) {
@@ -78,18 +87,20 @@ function Clients({ clients, onChangeClients, onOpenNotes, focusItem }) {
 
     if (!form.name.trim()) return
 
+    // font espelha a fonte de título e logoUrl espelha logo (retrocompat).
+    const normalized = { ...form, font: form.titleFont, logoUrl: form.logo }
     if (editingId) {
       setClients(previous =>
         previous.map(client =>
           client.id === editingId
-            ? { ...form, id: editingId }
+            ? { ...normalized, id: editingId }
             : client
         )
       )
     } else {
       setClients(previous => [
         ...previous,
-        { ...form, id: crypto.randomUUID(), createdAt: new Date().toISOString() },
+        { ...normalized, id: crypto.randomUUID(), createdAt: new Date().toISOString() },
       ])
     }
 
@@ -178,8 +189,8 @@ function Clients({ clients, onChangeClients, onOpenNotes, focusItem }) {
             >
               <div className="client-card-top">
                 <div className="client-logo">
-                  {client.logo
-                    ? <img src={client.logo} alt={`Logo ${client.name}`} />
+                  {client.logoUrl || client.logo
+                    ? <img src={client.logoUrl || client.logo} alt={`Logo ${client.name}`} />
                     : <span>{client.name.slice(0, 2).toUpperCase()}</span>}
                 </div>
                 <button className="client-edit" onClick={() => openEdit(client)}>
@@ -198,12 +209,13 @@ function Clients({ clients, onChangeClients, onOpenNotes, focusItem }) {
                 <div>
                   <span style={{ background: client.primaryColor }} />
                   <span style={{ background: client.secondaryColor }} />
+                  {client.textColor && <span style={{ background: client.textColor }} />}
                 </div>
-                <small>{client.font}</small>
+                <small>{client.titleFont || 'Syne'} + {client.bodyFont || 'Inter'}</small>
               </div>
 
               <div className="client-card-footer">
-                <button onClick={() => openEdit(client)}>Identidade visual</button>
+                <button onClick={() => (onOpenIdentity ? onOpenIdentity(client.id) : openEdit(client))}>Identidade visual</button>
                 <button onClick={() => onOpenNotes?.(client.id)}>Notas</button>
                 <button className="delete-client" onClick={() => deleteClient(client.id)}>Excluir</button>
               </div>
@@ -282,10 +294,10 @@ function Clients({ clients, onChangeClients, onOpenNotes, focusItem }) {
                     Enviar logotipo
                     <input type="file" accept="image/*" onChange={handleLogo} hidden />
                   </label>
-                  <small>PNG, JPG ou WebP · Máximo 1 MB</small>
+                  <small>PNG, JPG, WebP ou SVG · comprimida automaticamente</small>
                 </div>
                 {form.logo && (
-                  <button type="button" className="remove-logo" onClick={() => updateField('logo', '')}>Remover</button>
+                  <button type="button" className="remove-logo" onClick={() => setForm(previous => ({ ...previous, logo: '', logoUrl: '' }))}>Remover</button>
                 )}
               </div>
 
@@ -321,18 +333,44 @@ function Clients({ clients, onChangeClients, onOpenNotes, focusItem }) {
                     <span>{form.secondaryColor.toUpperCase()}</span>
                   </div>
                 </label>
-                <label className="form-field full">
-                  Tipografia preferencial
-                  <select value={form.font} onChange={e => updateField('font', e.target.value)}>
-                    <option>Syne</option>
-                    <option>Inter</option>
-                    <option>Space Grotesk</option>
-                    <option>DM Sans</option>
-                    <option>Manrope</option>
-                    <option>Playfair Display</option>
-                    <option>Instrument Serif</option>
-                    <option>Archivo</option>
-                    <option>Montserrat</option>
+                <label className="form-field">
+                  Cor de texto
+                  <div className="color-input">
+                    <input
+                      type="color"
+                      value={form.textColor || '#F2F0EB'}
+                      onChange={e => updateField('textColor', e.target.value)}
+                    />
+                    <span>{form.textColor ? form.textColor.toUpperCase() : 'AUTOMÁTICA'}</span>
+                  </div>
+                  {form.textColor && (
+                    <button type="button" className="remove-logo" onClick={() => updateField('textColor', '')}>
+                      Voltar pra automática
+                    </button>
+                  )}
+                </label>
+                <label className="form-field">
+                  Fonte de título
+                  <select
+                    value={form.titleFont}
+                    onChange={e => updateField('titleFont', e.target.value)}
+                    style={{ fontFamily: fontStack(form.titleFont) }}
+                  >
+                    {FONT_OPTIONS.map(font => (
+                      <option key={font} value={font} style={{ fontFamily: fontStack(font) }}>{font}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="form-field">
+                  Fonte de texto
+                  <select
+                    value={form.bodyFont}
+                    onChange={e => updateField('bodyFont', e.target.value)}
+                    style={{ fontFamily: fontStack(form.bodyFont) }}
+                  >
+                    {FONT_OPTIONS.map(font => (
+                      <option key={font} value={font} style={{ fontFamily: fontStack(font) }}>{font}</option>
+                    ))}
                   </select>
                 </label>
               </div>

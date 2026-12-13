@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import './GlobalSearch.css'
 import { searchAll, searchSuggestions } from './search'
 
-const TYPE_ICONS = { post: '▦', project: '▤', note: '✎', client: '♙', lead: '◎' }
+const TYPE_ICONS = { post: '▦', project: '▤', template: '▧', note: '✎', client: '♙', lead: '◎' }
 
 /* Busca global (v12): Ctrl+K / Cmd+K ou botão na topbar. Resultados
    agrupados por tipo; setas + Enter + Esc; clicar/Enter navega para o
@@ -112,7 +112,7 @@ function GlobalSearch({ open, data, onClose, onNavigate }) {
                 value={query}
                 onChange={event => setQuery(event.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Buscar cliente, lead, post, nota, carrossel…"
+                placeholder="Buscar cliente, lead, post, nota, carrossel, template…"
                 aria-label="Buscar em todo o Studio"
                 autoComplete="off"
               />
@@ -126,7 +126,7 @@ function GlobalSearch({ open, data, onClose, onNavigate }) {
                 <div className="gsearch-empty">
                   {query.trim()
                     ? `Nada encontrado para “${query.trim()}”. Tenta outro termo — vale título, nome, tag, CTA ou cliente.`
-                    : 'Começa a digitar para buscar em clientes, leads, posts, notas e carrosséis.'}
+                    : 'Começa a digitar para buscar em clientes, leads, posts, notas, carrosséis e templates.'}
                 </div>
               ) : (
                 groups.map(group => (

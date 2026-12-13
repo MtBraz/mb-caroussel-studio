@@ -12,6 +12,9 @@ import Notes from './Notes'
 import { NOTES_KEY, readNotes, recentNotes } from './notes'
 import { POSTS_KEY, POST_STATUSES, formatDayLabel, productionCounts, readPosts, toKey, upcomingPosts } from './posts'
 import Settings from './Settings'
+import Templates from './Templates'
+import Identity from './Identity'
+import { TEMPLATES_KEY, projectFromTemplate, readTemplates, templateFromProject } from './templates'
 import GlobalSearch from './GlobalSearch'
 import Login, { ConfigMissing } from './Login'
 import { getSupabase, isConfigured, isEmptyData, pullAll, pushDiff, translateAuthError } from './cloud.js'
@@ -49,12 +52,6 @@ const icons = {
   Configurações: '⚙',
 }
 
-const placeholderPages = {
-  'Biblioteca de templates':
-    'Os templates reutilizáveis entram numa próxima fase. Por enquanto, crie um carrossel do zero no editor — ele já nasce com capa, conteúdo e CTA.',
-  'Identidade visual':
-    'A identidade de cada marca já fica salva no cadastro do cliente (cores de destaque e de fundo) e é aplicada automaticamente no editor. Uma tela dedicada de identidade vem numa próxima fase.',
-}
 
 function readStorage(key) {
   try {
@@ -112,6 +109,8 @@ function AppShell({ session, onSignOut }) {
   const [leads, setLeads] = useState(() => readLeads())
   const [posts, setPosts] = useState(() => readPosts())
   const [notes, setNotes] = useState(() => readNotes())
+  const [templates, setTemplates] = useState(() => readTemplates())
+  const [identityClientId, setIdentityClientId] = useState('')
   const [notesClientId, setNotesClientId] = useState('todos')
   const [editingId, setEditingId] = useState(null)
   const [moreOpen, setMoreOpen] = useState(false)
@@ -150,8 +149,8 @@ function AppShell({ session, onSignOut }) {
   const userId = session.user.id
   // Foto do que ja esta confirmado na nuvem; o push envia so a diferenca.
   const syncedRef = useRef(null)
-  const dataRef = useRef({ clients, projects, leads, posts, notes })
-  useEffect(() => { dataRef.current = { clients, projects, leads, posts, notes } })
+  const dataRef = useRef({ clients, projects, leads, posts, notes, templates })
+  useEffect(() => { dataRef.current = { clients, projects, leads, posts, notes, templates } })
   const syncTimer = useRef(null)
   const initialSyncDone = useRef(false)
 
@@ -162,6 +161,7 @@ function AppShell({ session, onSignOut }) {
       localStorage.setItem(LEADS_KEY, JSON.stringify(data.leads))
       localStorage.setItem(POSTS_KEY, JSON.stringify(data.posts))
       localStorage.setItem(NOTES_KEY, JSON.stringify(data.notes))
+      localStorage.setItem(TEMPLATES_KEY, JSON.stringify(data.templates))
       setStorageError(false)
       return true
     } catch {
@@ -176,6 +176,7 @@ function AppShell({ session, onSignOut }) {
     setLeads(data.leads)
     setPosts(data.posts)
     setNotes(data.notes)
+    setTemplates(data.templates)
     writeLocal(data)
   }
 
@@ -219,10 +220,10 @@ function AppShell({ session, onSignOut }) {
         // navegador, nunca migram para a conta atual — a nuvem manda.
         const localOwner = localStorage.getItem('mb-carousel-owner')
         const local = localOwner && localOwner !== userId
-          ? { clients: [], projects: [], leads: [], posts: [], notes: [] }
+          ? { clients: [], projects: [], leads: [], posts: [], notes: [], templates: [] }
           : dataRef.current
         if (isEmptyData(cloud) && !isEmptyData(local)) {
-          await pushDiff(supabase, userId, { clients: [], projects: [], leads: [], posts: [], notes: [] }, local)
+          await pushDiff(supabase, userId, { clients: [], projects: [], leads: [], posts: [], notes: [], templates: [] }, local)
           syncedRef.current = JSON.parse(JSON.stringify(local))
           toast('Seus dados locais foram migrados para a nuvem. Agora loga de qualquer aparelho que tá tudo lá.')
         } else {
@@ -260,6 +261,7 @@ function AppShell({ session, onSignOut }) {
         localStorage.removeItem(LEADS_KEY)
         localStorage.removeItem(POSTS_KEY)
         localStorage.removeItem(NOTES_KEY)
+        localStorage.removeItem(TEMPLATES_KEY)
         localStorage.removeItem('mb-carousel-owner')
       } catch { /* sem storage */ }
     }
@@ -325,16 +327,28 @@ function AppShell({ session, onSignOut }) {
     scheduleSync()
   }
 
+  function applyTemplates(nextTemplates) {
+    setTemplates(nextTemplates)
+    try {
+      localStorage.setItem(TEMPLATES_KEY, JSON.stringify(nextTemplates))
+      setStorageError(false)
+    } catch {
+      setStorageError(true)
+    }
+    scheduleSync()
+  }
+
   // Importação de backup: grava clientes, projetos e leads juntos. Se não
   // couber no armazenamento, restaura os valores anteriores e avisa — nada
   // fica pela metade. nextLeads === null significa "backup antigo, sem o
   // campo leads": os leads atuais são preservados, nunca apagados.
-  function importData(nextClients, nextProjects, nextLeads, nextPosts, nextNotes) {
+  function importData(nextClients, nextProjects, nextLeads, nextPosts, nextNotes, nextTemplates) {
     const previousClients = localStorage.getItem(CLIENTS_KEY)
     const previousProjects = localStorage.getItem(PROJECTS_KEY)
     const previousLeads = localStorage.getItem(LEADS_KEY)
     const previousPosts = localStorage.getItem(POSTS_KEY)
     const previousNotes = localStorage.getItem(NOTES_KEY)
+    const previousTemplates = localStorage.getItem(TEMPLATES_KEY)
     try {
       localStorage.setItem(CLIENTS_KEY, JSON.stringify(nextClients))
       localStorage.setItem(PROJECTS_KEY, JSON.stringify(nextProjects))
@@ -346,6 +360,9 @@ function AppShell({ session, onSignOut }) {
       }
       if (nextNotes !== null) {
         localStorage.setItem(NOTES_KEY, JSON.stringify(nextNotes))
+      }
+      if (nextTemplates !== null) {
+        localStorage.setItem(TEMPLATES_KEY, JSON.stringify(nextTemplates))
       }
     } catch {
       try {
@@ -359,6 +376,8 @@ function AppShell({ session, onSignOut }) {
         else localStorage.setItem(POSTS_KEY, previousPosts)
         if (previousNotes === null) localStorage.removeItem(NOTES_KEY)
         else localStorage.setItem(NOTES_KEY, previousNotes)
+        if (previousTemplates === null) localStorage.removeItem(TEMPLATES_KEY)
+        else localStorage.setItem(TEMPLATES_KEY, previousTemplates)
       } catch {
         // Se nem restaurar couber, o aviso de armazenamento aparece.
         setStorageError(true)
@@ -370,6 +389,7 @@ function AppShell({ session, onSignOut }) {
     if (nextLeads !== null) setLeads(nextLeads)
     if (nextPosts !== null) setPosts(nextPosts)
     if (nextNotes !== null) setNotes(nextNotes)
+    if (nextTemplates !== null) setTemplates(nextTemplates)
     setStorageError(false)
     scheduleSync()
     return true
@@ -382,6 +402,7 @@ function AppShell({ session, onSignOut }) {
       localStorage.removeItem(LEADS_KEY)
       localStorage.removeItem(POSTS_KEY)
       localStorage.removeItem(NOTES_KEY)
+      localStorage.removeItem(TEMPLATES_KEY)
     } catch {
       // Sem acesso ao armazenamento, ao menos limpa a tela.
     }
@@ -390,6 +411,7 @@ function AppShell({ session, onSignOut }) {
     setLeads([])
     setPosts([])
     setNotes([])
+    setTemplates([])
     setEditingId(null)
     setStorageError(false)
     scheduleSync()
@@ -490,6 +512,32 @@ function AppShell({ session, onSignOut }) {
     toast(`"${post.title}" virou post no quadro (Ideia, hoje). Arrasta pra avançar.`)
   }
 
+  /* Biblioteca de templates (v13): salvar projeto como template (editor
+     e lista de projetos) e aplicar template criando projeto novo. */
+  function saveProjectAsTemplate(project) {
+    const name = window.prompt(
+      'Nome do template (os slides deste carrossel serão copiados):',
+      project.title || 'Meu template',
+    )
+    if (name === null) return
+    const template = templateFromProject(project, name.trim() || project.title)
+    applyTemplates([template, ...templates])
+    toast(`Template "${template.name}" salvo na biblioteca (${template.slides.length} slides).`)
+  }
+
+  function applyTemplate(template, clientId, title) {
+    const project = projectFromTemplate(template, clientId, title)
+    applyProjects([project, ...projects])
+    setEditingId(project.id)
+    toast(`Carrossel criado a partir do template "${template.name}" — bora montar.`)
+  }
+
+  function openIdentityForClient(clientId) {
+    setIdentityClientId(clientId)
+    setEditingId(null)
+    setActive('Identidade visual')
+  }
+
   function openNotesForClient(clientId) {
     setNotesClientId(clientId)
     setEditingId(null)
@@ -531,6 +579,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
       setNotesClientId('todos')
       setActive('Notas')
     } else if (item.type === 'client') setActive('Clientes')
+    else if (item.type === 'template') setActive('Biblioteca de templates')
     else if (item.type === 'lead') setActive('Leads')
   }
 
@@ -638,17 +687,30 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
               </span>
             </span>
             <span className="project-date">{formatDate(project.updatedAt || project.createdAt)}</span>
-            <button
-              type="button"
-              className="project-delete"
-              aria-label={`Excluir ${project.title || 'carrossel'}`}
-              onClick={event => {
-                event.stopPropagation()
-                deleteProject(project)
-              }}
-            >
-              Excluir
-            </button>
+            <span className="project-actions">
+              <button
+                type="button"
+                className="project-template"
+                aria-label={`Salvar ${project.title || 'carrossel'} como template`}
+                onClick={event => {
+                  event.stopPropagation()
+                  saveProjectAsTemplate(project)
+                }}
+              >
+                Template
+              </button>
+              <button
+                type="button"
+                className="project-delete"
+                aria-label={`Excluir ${project.title || 'carrossel'}`}
+                onClick={event => {
+                  event.stopPropagation()
+                  deleteProject(project)
+                }}
+              >
+                Excluir
+              </button>
+            </span>
           </motion.div>
         ))}
       </motion.div>
@@ -989,45 +1051,6 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
     )
   }
 
-  function renderPlaceholder() {
-    return (
-      <motion.div
-        className="page-content"
-        variants={staggerContainer}
-        initial="hidden"
-        animate="show"
-      >
-        <motion.section className="welcome" variants={riseItem}>
-          <div>
-            <div className="eyebrow">PRÓXIMA FASE</div>
-            <h1>{active}.</h1>
-          </div>
-        </motion.section>
-        <motion.div className="empty-state" variants={riseItem}>
-          <motion.div
-            className="empty-orbit"
-            aria-hidden="true"
-            animate={{ y: [0, -9, 0] }}
-            transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
-          >
-            <span className="empty-orbit-ring" />
-            <img className="empty-orbit-core" src={`${import.meta.env.BASE_URL}favicon.png`} alt="" aria-hidden="true" />
-            <span className="empty-orbit-dot" />
-          </motion.div>
-          <h3>Ainda não existe — e tá tudo bem.</h3>
-          <p>{placeholderPages[active]}</p>
-          <motion.button
-            className="primary-button"
-            onClick={createProject}
-            whileTap={{ scale: 0.98 }}
-          >
-            <span>+</span> Criar carrossel
-          </motion.button>
-        </motion.div>
-      </motion.div>
-    )
-  }
-
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -1092,7 +1115,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           <div className="plan-card">
             <div className="plan-title">Workspace na nuvem</div>
             <div className="plan-description">
-              Clientes, projetos, leads, posts e notas sincronizam com sua conta. Backup em Configurações continua valendo como cópia extra.
+              Clientes, projetos, leads, posts, notas e templates sincronizam com sua conta. Backup em Configurações continua valendo como cópia extra.
             </div>
           </div>
           <div className="sync-status" role="status">
@@ -1177,6 +1200,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
               setEditingId(null)
               setActive('Clientes')
             }}
+            onSaveTemplate={() => saveProjectAsTemplate(editingProject)}
           />
         ) : active === 'Calendário' ? (
           <Calendar
@@ -1211,6 +1235,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             clients={clients}
             onChangeClients={applyClients}
             onOpenNotes={openNotesForClient}
+            onOpenIdentity={openIdentityForClient}
             focusItem={focusItem}
           />
         ) : active === 'Leads' ? (
@@ -1229,6 +1254,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             leads={leads}
             posts={posts}
             notes={notes}
+            templates={templates}
             profile={profile}
             email={session.user.email}
             onSaveProfile={saveProfile}
@@ -1238,18 +1264,33 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             onClearData={clearData}
             onChangePosts={applyPosts}
           />
+        ) : active === 'Biblioteca de templates' ? (
+          <Templates
+            templates={templates}
+            clients={clients}
+            projects={projects}
+            onChangeTemplates={applyTemplates}
+            onApplyTemplate={applyTemplate}
+            focusItem={focusItem}
+          />
+        ) : active === 'Identidade visual' ? (
+          <Identity
+            key={identityClientId || 'identidade'}
+            clients={clients}
+            initialClientId={identityClientId}
+            onChangeClients={applyClients}
+            onGoClients={() => setActive('Clientes')}
+          />
         ) : active === 'Dashboard' ? (
           renderDashboard()
-        ) : active === 'Meus carrosséis' ? (
+        ) : (
           renderMyCarousels()
-            ) : (
-              renderPlaceholder()
-            )}
+        )}
           </motion.div>
         </AnimatePresence>
       </main>
-      {/* Barra inferior (7 itens): Notas, Meus carrosséis, Configurações
-          e placeholders vão para a folha "Mais". */}
+      {/* Barra inferior (7 itens): Notas, Meus carrosséis, templates,
+          identidade e Configurações vão para a folha "Mais". */}
       <AnimatePresence>
         {moreOpen && (
           <motion.div
@@ -1352,7 +1393,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
       </nav>
       <GlobalSearch
         open={searchOpen}
-        data={{ clients, leads, posts, notes, projects }}
+        data={{ clients, leads, posts, notes, projects, templates }}
         onClose={() => setSearchOpen(false)}
         onNavigate={navigateFromSearch}
       />

@@ -1050,3 +1050,18 @@
   .slides-list::-webkit-scrollbar { display: none; }
   .editor-page { padding-bottom: 28px; }
 }
+
+/* v13: logo do cliente na assinatura do preview */
+.preview-signature {
+  display: flex;
+  align-items: center;
+  gap: 2.6cqw;
+  min-width: 0;
+}
+
+.preview-logo {
+  height: 7.5cqw;
+  max-width: 26cqw;
+  object-fit: contain;
+  flex-shrink: 0;
+}

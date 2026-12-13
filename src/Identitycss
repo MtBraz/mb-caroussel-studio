@@ -1,0 +1,343 @@
+/* Identidade visual por cliente (v13) */
+.identity-page {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 40px 40px 48px;
+  min-width: 0;
+}
+
+.identity-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 26px;
+}
+
+.identity-heading h1 {
+  font-size: clamp(30px, 4.4vw, 46px);
+  margin: 10px 0 8px;
+}
+
+.identity-heading p {
+  color: var(--mute);
+  max-width: 620px;
+}
+
+.identity-client-select {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #c9c6bf;
+  min-width: min(280px, 100%);
+}
+
+.identity-client-select select {
+  min-height: 52px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--offwhite);
+  padding: 12px 14px;
+  font-size: 16px;
+  width: 100%;
+}
+
+.identity-empty {
+  border: 1px dashed var(--border-strong);
+  border-radius: 18px;
+  padding: 34px 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.identity-empty p {
+  color: var(--mute);
+}
+
+.identity-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.identity-form {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.identity-section-title {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--lima);
+}
+
+.identity-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.identity-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #c9c6bf;
+  min-width: 0;
+}
+
+.identity-field small {
+  color: var(--mute);
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.identity-field input:not([type='color']):not([type='checkbox']),
+.identity-field select {
+  min-height: 52px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--offwhite);
+  padding: 12px 14px;
+  font-size: 16px;
+  width: 100%;
+  min-width: 0;
+}
+
+.identity-color-row {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.identity-color-row input[type='color'] {
+  width: 58px;
+  min-width: 58px;
+  min-height: 52px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 5px;
+  cursor: pointer;
+}
+
+.identity-color-row input:not([type='color']) {
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+}
+
+.identity-auto-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.identity-auto-row input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  accent-color: var(--lima);
+}
+
+.identity-logo-row {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.identity-logo-preview {
+  width: 132px;
+  height: 96px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.identity-logo-preview img {
+  max-width: 88%;
+  max-height: 84%;
+  object-fit: contain;
+}
+
+.identity-logo-preview span {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: var(--mute);
+}
+
+.identity-logo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+.identity-logo-actions small {
+  flex-basis: 100%;
+  color: var(--mute);
+  font-size: 12px;
+}
+
+.identity-error {
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  border-radius: 12px;
+  padding: 13px 16px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.identity-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border);
+  padding-top: 18px;
+}
+
+.identity-dirty {
+  color: var(--mute);
+  font-size: 13px;
+  margin-right: auto;
+}
+
+.identity-actions .primary-button,
+.identity-actions .ghost-button {
+  min-height: 52px;
+}
+
+.identity-preview {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card);
+  padding: 22px;
+  position: sticky;
+  top: 92px;
+  min-width: 0;
+}
+
+.identity-preview-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--offwhite);
+  margin-bottom: 16px;
+}
+
+.identity-preview-title span {
+  color: var(--lima);
+}
+
+.identity-preview-slides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.identity-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.identity-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: #c9c6bf;
+}
+
+.identity-swatch i {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  display: inline-block;
+}
+
+.identity-preview-note {
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 1.6;
+  margin-top: 14px;
+}
+
+@media (max-width: 980px) {
+  .identity-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .identity-preview {
+    position: static;
+    order: -1;
+  }
+}
+
+@media (max-width: 760px) {
+  .identity-page {
+    padding: 26px 16px 110px;
+  }
+
+  .identity-form,
+  .identity-preview {
+    padding: 18px 16px;
+  }
+
+  .identity-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .identity-client-select {
+    width: 100%;
+  }
+
+  .identity-actions .primary-button,
+  .identity-actions .ghost-button {
+    flex: 1 1 100%;
+  }
+
+  .identity-dirty {
+    flex-basis: 100%;
+  }
+}

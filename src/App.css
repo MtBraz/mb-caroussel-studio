@@ -518,6 +518,28 @@
   color: var(--danger);
 }
 
+/* v13: salvar projeto como template direto da lista */
+.project-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.project-template {
+  background: transparent;
+  border: 0;
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 6px;
+}
+
+.project-template:hover {
+  color: var(--lima);
+}
+
 .empty-state {
   text-align: center;
   padding: 56px 24px;
@@ -580,6 +602,10 @@
   }
 
   .project-delete {
+    grid-area: delete;
+  }
+
+  .project-actions {
     grid-area: delete;
   }
 

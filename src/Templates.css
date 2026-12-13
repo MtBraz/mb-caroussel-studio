@@ -1,0 +1,339 @@
+/* Biblioteca de templates (v13) */
+.templates-page {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 40px 40px 48px;
+  min-width: 0;
+}
+
+.templates-heading {
+  margin-bottom: 26px;
+}
+
+.templates-heading h1 {
+  font-size: clamp(30px, 4.4vw, 46px);
+  margin: 10px 0 8px;
+}
+
+.templates-heading p {
+  color: var(--mute);
+  max-width: 640px;
+}
+
+.template-save-card {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card);
+  padding: 22px;
+  margin-bottom: 26px;
+}
+
+.template-save-card h2 {
+  font-size: 19px;
+  margin-bottom: 6px;
+}
+
+.template-save-card p {
+  color: var(--mute);
+  font-size: 14px;
+  max-width: 640px;
+}
+
+.template-save-form {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr auto;
+  gap: 14px;
+  align-items: end;
+  margin-top: 18px;
+}
+
+.template-save-form label,
+.template-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #c9c6bf;
+  min-width: 0;
+}
+
+.template-save-form select,
+.template-save-form input,
+.template-field select,
+.template-field input {
+  min-height: 48px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--offwhite);
+  padding: 11px 14px;
+  font-size: 16px;
+  width: 100%;
+  min-width: 0;
+}
+
+.templates-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.templates-filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.templates-filters button {
+  min-height: 44px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--offwhite);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.templates-filters button.active {
+  background: var(--lima);
+  border-color: var(--lima);
+  color: #0a0a0a;
+}
+
+.templates-search {
+  min-height: 48px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--offwhite);
+  padding: 11px 18px;
+  font-size: 16px;
+  width: min(320px, 100%);
+}
+
+.templates-section-title {
+  font-size: 20px;
+  margin: 26px 0 16px;
+}
+
+.templates-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  gap: 18px;
+}
+
+.template-card {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.template-card.is-highlighted {
+  border-color: var(--lima);
+  box-shadow: 0 0 0 1px var(--lima);
+}
+
+.template-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  position: relative;
+}
+
+.template-strip-more {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  background: rgba(10, 10, 10, 0.85);
+  color: var(--lima);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+
+.template-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.template-card-head h3 {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.template-badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  border: 1px solid var(--lima);
+  color: var(--lima);
+  border-radius: 999px;
+  padding: 4px 9px;
+  white-space: nowrap;
+}
+
+.template-badge.is-system {
+  border-color: var(--border-strong);
+  color: var(--mute);
+}
+
+.template-description {
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.template-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  color: var(--mute);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.template-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.template-actions .primary-button,
+.template-actions .ghost-button {
+  min-height: 48px;
+}
+
+.template-use {
+  flex: 1 1 auto;
+}
+
+.templates-empty {
+  border: 1px dashed var(--border-strong);
+  border-radius: 16px;
+  padding: 26px 22px;
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.template-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  z-index: 80;
+  overflow-y: auto;
+}
+
+.template-modal {
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 36px);
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  border-radius: 20px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.template-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.template-modal-head h2 {
+  font-size: 22px;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+
+.template-modal-close {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--offwhite);
+  font-size: 20px;
+}
+
+.template-strip-modal {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.template-modal-note {
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.template-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.template-modal-actions .primary-button,
+.template-modal-actions .ghost-button {
+  min-height: 48px;
+}
+
+@media (max-width: 760px) {
+  .templates-page {
+    padding: 26px 16px 110px;
+  }
+
+  .template-save-form {
+    grid-template-columns: 1fr;
+  }
+
+  .template-save-form .primary-button {
+    width: 100%;
+  }
+
+  .templates-search {
+    width: 100%;
+  }
+
+  .template-modal {
+    padding: 20px 16px;
+  }
+
+  .template-strip-modal {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .template-modal-actions .primary-button,
+  .template-modal-actions .ghost-button {
+    flex: 1 1 100%;
+  }
+}

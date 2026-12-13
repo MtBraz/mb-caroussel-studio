@@ -2,14 +2,14 @@ import { createClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js'
 
 /* ------------------------------------------------------------------ */
-/* Cliente Supabase + sincronização clients/projects/leads/posts/notes      */
+/* Cliente Supabase + sincronização clients/projects/leads/posts/notes/templates */
 /*                                                                    */
 /* Cada item vira uma linha: { id, user_id, data (jsonb), updated_at }*/
 /* A regra RLS no banco garante que cada usuário só enxerga as        */
 /* próprias linhas — a chave anon é pública, a proteção é o RLS.      */
 /* ------------------------------------------------------------------ */
 
-export const COLLECTIONS = ['clients', 'projects', 'leads', 'posts', 'notes']
+export const COLLECTIONS = ['clients', 'projects', 'leads', 'posts', 'notes', 'templates']
 
 export function isConfigured(url = SUPABASE_URL, key = SUPABASE_ANON_KEY) {
   return (
