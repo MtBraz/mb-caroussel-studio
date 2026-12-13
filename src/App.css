@@ -682,7 +682,7 @@
   }
 }
 
-/* ---------- V5: animações ---------- */
+/* ---------- V5: animaÃ§Ãµes ---------- */
 
 .page-transition {
   min-height: 0;
@@ -768,7 +768,7 @@ a:focus-visible {
   background: var(--surface);
 }
 
-/* Grifo lima do título */
+/* Grifo lima do tÃ­tulo */
 .grifo {
   position: relative;
   display: inline-block;
@@ -789,7 +789,7 @@ a:focus-visible {
   color: #0a0a0a;
 }
 
-/* Ambiente do dashboard: órbita + halftone */
+/* Ambiente do dashboard: Ã³rbita + halftone */
 .welcome-ambient {
   position: relative;
 }
@@ -947,5 +947,123 @@ a:focus-visible {
   .btn-arrow,
   .spotlight::before {
     transition: none;
+  }
+}
+
+/* ---------- V6: CRM no dashboard + badge de Leads ---------- */
+
+.nav-badge {
+  position: relative;
+  z-index: 1;
+  margin-left: auto;
+  background: var(--lima);
+  color: #0a0a0a;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  border-radius: 999px;
+  padding: 4px 8px;
+}
+
+.crm-section {
+  margin-top: 38px;
+}
+
+.crm-stats {
+  margin-bottom: 14px;
+}
+
+.stat-number-money {
+  font-size: clamp(24px, 2.6vw, 34px);
+  padding-top: 4px;
+}
+
+.followup-list {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--card);
+}
+
+.followup-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 64px;
+  padding: 13px 18px;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--border);
+  color: var(--offwhite);
+  text-align: left;
+}
+
+.followup-row:first-child {
+  border-top: 0;
+}
+
+.followup-row:hover {
+  background: var(--surface);
+}
+
+.followup-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.followup-name strong {
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.followup-name small {
+  color: var(--mute);
+  font-size: 12.5px;
+}
+
+.followup-when {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  border-radius: 999px;
+  padding: 5px 11px;
+}
+
+.followup-when.today {
+  background: var(--lima);
+  color: #0a0a0a;
+}
+
+.followup-when.overdue {
+  border: 1px solid var(--danger);
+  color: var(--danger);
+}
+
+.followup-empty {
+  border: 1px dashed var(--border-strong);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--mute);
+  font-size: 14.5px;
+  line-height: 1.6;
+  padding: 20px;
+}
+
+@media (max-width: 820px) {
+  .nav-badge {
+    margin-left: 2px;
+  }
+
+  .followup-row {
+    padding: 13px 14px;
   }
 }
