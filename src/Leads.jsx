@@ -40,7 +40,7 @@ function normalize(text) {
     .replace(/^@/, '')
 }
 
-function Leads({ leads, clients, onChangeLeads, onAddClient, onGoClients }) {
+function Leads({ leads, clients, onChangeLeads, onAddClient, onGoClients, focusItem }) {
   const { toast, confetti } = useFeedback()
   const [search, setSearch] = useState('')
   const [originFilter, setOriginFilter] = useState('Todas')
@@ -81,6 +81,18 @@ function Leads({ leads, clients, onChangeLeads, onAddClient, onGoClients }) {
     toast(
       `Contato registrado. Próximo follow-up em ${formatDateKey(updated.nextFollowUp)} — se não responder, chama de novo.`,
     )
+  }
+
+  // Busca global: abre o lead achado já no cadastro do CRM.
+  const [handledFocusNonce, setHandledFocusNonce] = useState(null)
+  if (focusItem?.type === 'lead' && focusItem.nonce !== handledFocusNonce) {
+    setHandledFocusNonce(focusItem.nonce)
+    const lead = leads.find(item => item.id === focusItem.id)
+    if (lead) {
+      setSearch('')
+      setOriginFilter('Todas')
+      openEdit(lead)
+    }
   }
 
   function openNew() {

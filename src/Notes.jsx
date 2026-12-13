@@ -89,7 +89,7 @@ function formatNoteDate(iso) {
 
 /* Notas e briefings (v11): briefing por cliente, banco de ideias com
    captura rápida e "Virar post" ligando nota -> calendário/quadro. */
-function Notes({ notes, clients, initialClientId = 'todos', onChangeNotes, onConvertToPost, onGoProduction }) {
+function Notes({ notes, clients, initialClientId = 'todos', onChangeNotes, onConvertToPost, onGoProduction, focusItem }) {
   const { toast } = useFeedback()
   const [form, setForm] = useState(null)
   const [tagsText, setTagsText] = useState('')
@@ -136,6 +136,19 @@ function Notes({ notes, clients, initialClientId = 'todos', onChangeNotes, onCon
         return a.client.name.localeCompare(b.client.name)
       })
   }, [visible, clientFilter, clientById])
+
+  // Busca global: abre a nota achada já no editor.
+  const [handledFocusNonce, setHandledFocusNonce] = useState(null)
+  if (focusItem?.type === 'note' && focusItem.nonce !== handledFocusNonce) {
+    setHandledFocusNonce(focusItem.nonce)
+    const note = notes.find(item => item.id === focusItem.id)
+    if (note) {
+      setSearch('')
+      setClientFilter('todos')
+      setTypeFilter('todos')
+      openEdit(note)
+    }
+  }
 
   function openForm(noteForm) {
     setForm(noteForm)

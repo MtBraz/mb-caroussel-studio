@@ -18,7 +18,7 @@ const emptyClient = {
   logo: '',
 }
 
-function Clients({ clients, onChangeClients, onOpenNotes }) {
+function Clients({ clients, onChangeClients, onOpenNotes, focusItem }) {
   const { toast } = useFeedback()
   const setClients = onChangeClients
 
@@ -26,6 +26,17 @@ function Clients({ clients, onChangeClients, onOpenNotes }) {
   const [editingId, setEditingId] = useState(null)
   const [search, setSearch] = useState('')
   const [form, setForm] = useState(emptyClient)
+
+  // Busca global: abre o cliente achado já no cadastro.
+  const [handledFocusNonce, setHandledFocusNonce] = useState(null)
+  if (focusItem?.type === 'client' && focusItem.nonce !== handledFocusNonce) {
+    setHandledFocusNonce(focusItem.nonce)
+    const client = clients.find(item => item.id === focusItem.id)
+    if (client) {
+      setSearch('')
+      openEdit(client)
+    }
+  }
 
   function openNew() {
     setEditingId(null)

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import './Settings.css'
 import { riseItem, spotlightMove, staggerContainer, useFeedback } from './anim'
+import Import2027 from './Import2027'
 
 const CLIENTS_KEY = 'mb-carousel-clients'
 const PROJECTS_KEY = 'mb-carousel-projects'
@@ -120,7 +121,7 @@ async function processAvatarFile(file) {
   }
 }
 
-function Settings({ clients, projects, leads, posts, notes, profile, email, onSaveProfile, onChangePassword, onSignOut, onImportData, onClearData }) {
+function Settings({ clients, projects, leads, posts, notes, profile, email, onSaveProfile, onChangePassword, onSignOut, onImportData, onClearData, onChangePosts }) {
   const { toast } = useFeedback()
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -653,6 +654,15 @@ function Settings({ clients, projects, leads, posts, notes, profile, email, onSa
               </motion.div>
             )}
           </AnimatePresence>
+        </motion.div>
+
+        <motion.div className="settings-card spotlight" variants={riseItem} onMouseMove={spotlightMove}>
+          <Import2027
+            posts={posts}
+            clients={clients}
+            onChangePosts={onChangePosts}
+            variant="card"
+          />
         </motion.div>
 
         <motion.div className="settings-card danger" variants={riseItem}>

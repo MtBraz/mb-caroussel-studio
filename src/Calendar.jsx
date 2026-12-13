@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import './Calendar.css'
 import { riseItem, staggerContainer, useFeedback } from './anim'
 import PostModal from './PostModal'
+import Import2027 from './Import2027'
 import {
   POST_STATUSES,
   addDays,
@@ -19,7 +20,7 @@ const WEEKDAYS = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM']
 const FALLBACK_COLOR = '#D8FF3E'
 
 
-function Calendar({ posts, clients, projects, onChangePosts, onOpenCarousel }) {
+function Calendar({ posts, clients, projects, onChangePosts, onOpenCarousel, focusItem }) {
   const { toast } = useFeedback()
   const todayKey = toKey(new Date())
   const [view, setView] = useState('mes')
@@ -81,6 +82,20 @@ function Calendar({ posts, clients, projects, onChangePosts, onOpenCarousel }) {
   function openCreate(dateKey) {
     setSelectedKey(dateKey)
     setForm(emptyPostForm(dateKey))
+  }
+
+  // Busca global: abre o post achado já no modal de edição.
+  const [handledFocusNonce, setHandledFocusNonce] = useState(null)
+  if (focusItem?.type === 'post' && focusItem.nonce !== handledFocusNonce) {
+    setHandledFocusNonce(focusItem.nonce)
+    const post = posts.find(item => item.id === focusItem.id)
+    if (post) {
+      setSearch('')
+      setClientFilter('todos')
+      setStatusFilter('todos')
+      setCursor(parseKey(post.date))
+      openEdit(post)
+    }
   }
 
   function openEdit(post) {
@@ -253,13 +268,16 @@ function Calendar({ posts, clients, projects, onChangePosts, onOpenCarousel }) {
           <h1>Calendário.</h1>
           <p>Todo post com data, cliente e estágio — do rascunho de ideia ao postado.</p>
         </div>
-        <motion.button
-          className="primary-button"
-          onClick={() => openCreate(selectedKey)}
-          whileTap={{ scale: 0.98 }}
-        >
-          <span>+</span> Novo post
-        </motion.button>
+        <div className="cal-welcome-actions">
+          <Import2027 posts={posts} clients={clients} onChangePosts={onChangePosts} />
+          <motion.button
+            className="primary-button"
+            onClick={() => openCreate(selectedKey)}
+            whileTap={{ scale: 0.98 }}
+          >
+            <span>+</span> Novo post
+          </motion.button>
+        </div>
       </motion.section>
 
       <motion.section className="cal-toolbar" variants={riseItem}>

@@ -12,6 +12,7 @@ import Notes from './Notes'
 import { NOTES_KEY, readNotes, recentNotes } from './notes'
 import { POSTS_KEY, POST_STATUSES, formatDayLabel, productionCounts, readPosts, toKey, upcomingPosts } from './posts'
 import Settings from './Settings'
+import GlobalSearch from './GlobalSearch'
 import Login, { ConfigMissing } from './Login'
 import { getSupabase, isConfigured, isEmptyData, pullAll, pushDiff, translateAuthError } from './cloud.js'
 import {
@@ -114,6 +115,9 @@ function AppShell({ session, onSignOut }) {
   const [notesClientId, setNotesClientId] = useState('todos')
   const [editingId, setEditingId] = useState(null)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  // Item vindo da busca global: o módulo de destino abre esse item.
+  const [focusItem, setFocusItem] = useState(null)
   const [storageError, setStorageError] = useState(false)
   // carregando | salvo | salvando | erro
   const [syncStatus, setSyncStatus] = useState('carregando')
@@ -500,6 +504,34 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
     if (!window.confirm(`Excluir o carrossel "${project.title || 'Sem título'}"? Essa ação não tem volta.`)) return
     applyProjects(projects.filter(item => item.id !== project.id))
     if (editingId === project.id) setEditingId(null)
+  }
+
+  // Busca global (v12): Ctrl+K / Cmd+K abre de qualquer tela.
+  useEffect(() => {
+    function onKeyDown(event) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setSearchOpen(open => !open)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  function navigateFromSearch(item) {
+    setMoreOpen(false)
+    if (item.type === 'project') {
+      setEditingId(item.id)
+      return
+    }
+    setEditingId(null)
+    setFocusItem({ type: item.type, id: item.id, nonce: Date.now() })
+    if (item.type === 'post') setActive('Calendário')
+    else if (item.type === 'note') {
+      setNotesClientId('todos')
+      setActive('Notas')
+    } else if (item.type === 'client') setActive('Clientes')
+    else if (item.type === 'lead') setActive('Leads')
   }
 
   function selectPage(item) {
@@ -1089,6 +1121,16 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             Workspace <span>/</span> {editingProject ? 'Editor' : active}
           </div>
           <div className="topbar-right">
+            <button
+              type="button"
+              className="topbar-search"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Buscar em todo o Studio (Ctrl+K)"
+            >
+              <span aria-hidden="true">⌕</span>
+              <span className="topbar-search-label">Buscar</span>
+              <kbd>Ctrl K</kbd>
+            </button>
             <span className={`status-dot sync-dot sync-${syncStatus}`} />{' '}
             {syncStatus === 'erro' ? 'Erro ao sincronizar' : 'Salvamento automático'}
             <img className="top-avatar" src={avatarSrc} alt={`Foto de perfil de ${displayName}`} />
@@ -1143,6 +1185,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             projects={projects}
             onChangePosts={applyPosts}
             onOpenCarousel={openCarouselForPost}
+            focusItem={focusItem}
           />
         ) : active === 'Produção' ? (
           <Production
@@ -1161,12 +1204,14 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             onChangeNotes={applyNotes}
             onConvertToPost={convertNoteToPost}
             onGoProduction={() => setActive('Produção')}
+            focusItem={focusItem}
           />
         ) : active === 'Clientes' ? (
           <Clients
             clients={clients}
             onChangeClients={applyClients}
             onOpenNotes={openNotesForClient}
+            focusItem={focusItem}
           />
         ) : active === 'Leads' ? (
           <Leads
@@ -1175,6 +1220,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             onChangeLeads={applyLeads}
             onAddClient={client => applyClients([...clients, client])}
             onGoClients={() => setActive('Clientes')}
+            focusItem={focusItem}
           />
         ) : active === 'Configurações' ? (
           <Settings
@@ -1190,6 +1236,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             onSignOut={handleSignOut}
             onImportData={importData}
             onClearData={clearData}
+            onChangePosts={applyPosts}
           />
         ) : active === 'Dashboard' ? (
           renderDashboard()
@@ -1221,6 +1268,17 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
               onClick={event => event.stopPropagation()}
             >
               <div className="eyebrow">MAIS</div>
+              <button
+                type="button"
+                className="mobile-more-item"
+                onClick={() => {
+                  setMoreOpen(false)
+                  setSearchOpen(true)
+                }}
+              >
+                <span className="mobile-nav-icon">⌕</span>
+                <span>Buscar</span>
+              </button>
               {['Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações'].map(
                 item => (
                   <button
@@ -1292,6 +1350,12 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           )
         })}
       </nav>
+      <GlobalSearch
+        open={searchOpen}
+        data={{ clients, leads, posts, notes, projects }}
+        onClose={() => setSearchOpen(false)}
+        onNavigate={navigateFromSearch}
+      />
     </div>
   )
 }
