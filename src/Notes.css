@@ -1,0 +1,577 @@
+/* ---------- v11: Notas e briefings ---------- */
+
+.notes-header-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.notes-quick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--card);
+  border-radius: 999px;
+  padding: 6px 6px 6px 18px;
+  margin-bottom: 18px;
+}
+
+.notes-quick:focus-within {
+  border-color: var(--lima);
+}
+
+.notes-quick-icon {
+  color: var(--lima);
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.notes-quick input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  color: var(--offwhite);
+  min-height: 44px;
+}
+
+.notes-quick input::placeholder {
+  color: var(--mute);
+}
+
+.notes-toolbar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.notes-toolbar input[type='search'],
+.notes-toolbar select {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--offwhite);
+  min-height: 48px;
+  padding: 10px 16px;
+  outline: 0;
+}
+
+.notes-toolbar input[type='search'] {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.notes-toolbar input[type='search']:focus,
+.notes-toolbar select:focus {
+  border-color: var(--lima);
+}
+
+.notes-type-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.notes-type-chips button {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 8px 14px;
+}
+
+.notes-type-chips button.active {
+  background: var(--lima);
+  border-color: var(--lima);
+  color: #0a0a0a;
+}
+
+.notes-group {
+  margin-bottom: 30px;
+}
+
+.notes-group-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.notes-group-header h2 {
+  font-size: 18px;
+}
+
+.notes-group-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--mute);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+
+.note-client-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--note-color, var(--lima));
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.notes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.note-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--note-color, var(--lima));
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.note-card.pinned {
+  border-color: var(--border-strong);
+  border-left-color: var(--note-color, var(--lima));
+}
+
+.note-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.note-type {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--lima);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+
+.note-pin {
+  background: transparent;
+  border: 0;
+  color: var(--mute);
+  font-size: 20px;
+  line-height: 1;
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  margin: -8px -10px -8px 0;
+}
+
+.note-pin.active {
+  color: var(--lima);
+}
+
+.note-card-main {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.note-card-main h3 {
+  font-size: 17px;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+
+.note-card-preview {
+  margin-top: 8px;
+  max-height: 132px;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+
+.note-body {
+  color: #c9c6bf;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.note-body p {
+  margin: 0 0 8px;
+}
+
+.note-body h4 {
+  font-family: var(--font-title);
+  font-size: 14px;
+  text-transform: uppercase;
+  color: var(--offwhite);
+  margin: 12px 0 6px;
+}
+
+.note-body h4:first-child {
+  margin-top: 0;
+}
+
+.note-body ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+
+.note-body li {
+  margin-bottom: 3px;
+}
+
+.note-body strong {
+  color: var(--offwhite);
+}
+
+.note-body code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+
+.note-body a {
+  color: var(--lima);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.note-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.note-tag {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--mute);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  min-height: 36px;
+  padding: 6px 11px;
+}
+
+.note-tag:hover {
+  color: var(--lima);
+  border-color: var(--lima);
+}
+
+.note-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  margin-top: auto;
+}
+
+.note-meta {
+  color: var(--mute);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.note-convert {
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--lima);
+  font-size: 13px;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 8px 14px;
+  white-space: nowrap;
+}
+
+.note-convert:hover {
+  background: var(--lima);
+  color: #0a0a0a;
+  border-color: var(--lima);
+}
+
+.note-convert.done {
+  color: var(--mute);
+}
+
+.note-convert.done:hover {
+  background: transparent;
+  color: var(--lima);
+  border-color: var(--lima);
+}
+
+/* Editor de nota */
+.note-modal-overlay {
+  position: fixed;
+  inset: 0;
+  /* Acima da barra inferior mobile (z-index 60). */
+  z-index: 80;
+  background: rgba(0, 0, 0, 0.78);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.note-modal {
+  width: min(680px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 18px;
+  padding: 24px;
+}
+
+.note-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.note-modal-header h2 {
+  font-size: 24px;
+  margin-top: 6px;
+}
+
+.note-modal-close {
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  color: var(--offwhite);
+  font-size: 20px;
+  line-height: 1;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+
+.note-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.note-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #c9c6bf;
+  flex: 1;
+  min-width: 0;
+}
+
+.note-field input,
+.note-field select {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--offwhite);
+  min-height: 48px;
+  padding: 11px 14px;
+  outline: 0;
+  width: 100%;
+}
+
+.note-field input:focus,
+.note-field select:focus {
+  border-color: var(--lima);
+}
+
+.note-field-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.note-pin-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #c9c6bf;
+  min-height: 48px;
+  cursor: pointer;
+}
+
+.note-pin-toggle input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--lima);
+}
+
+.note-body-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #c9c6bf;
+}
+
+.note-body-tabs {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px;
+}
+
+.note-body-tabs button {
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 40px;
+  padding: 7px 14px;
+}
+
+.note-body-tabs button.active {
+  background: var(--lima);
+  color: #0a0a0a;
+}
+
+.note-textarea {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--offwhite);
+  padding: 14px;
+  outline: 0;
+  width: 100%;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.note-textarea:focus {
+  border-color: var(--lima);
+}
+
+.note-preview-box {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  min-height: 180px;
+}
+
+.note-preview-empty {
+  color: var(--mute);
+}
+
+.note-markdown-hint {
+  color: var(--mute);
+  font-size: 12px;
+}
+
+.note-modal-footer {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+
+.note-modal-spacer {
+  flex: 1;
+}
+
+@media (max-width: 820px) {
+  .notes-header-actions {
+    width: 100%;
+  }
+
+  .notes-header-actions .primary-button,
+  .notes-header-actions .ghost-button {
+    flex: 1;
+  }
+
+  .notes-quick {
+    border-radius: 18px;
+    padding-left: 14px;
+  }
+
+  .notes-toolbar select {
+    flex: 1 1 100%;
+  }
+
+  .notes-type-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .notes-type-chips button {
+    flex-shrink: 0;
+  }
+
+  .notes-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .note-tag {
+    min-height: 44px;
+  }
+
+  /* Editor em folha inferior ocupando a tela, com safe-area. */
+  .note-modal-overlay {
+    padding: 0;
+    place-items: end stretch;
+  }
+
+  .note-modal {
+    width: 100%;
+    max-height: 100dvh;
+    height: 100dvh;
+    border-radius: 18px 18px 0 0;
+    border-bottom: 0;
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+  }
+
+  .note-field-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .note-modal-footer .primary-button {
+    flex: 1;
+  }
+}

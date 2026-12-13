@@ -18,7 +18,7 @@ const emptyClient = {
   logo: '',
 }
 
-function Clients({ clients, onChangeClients }) {
+function Clients({ clients, onChangeClients, onOpenNotes }) {
   const { toast } = useFeedback()
   const setClients = onChangeClients
 
@@ -193,6 +193,7 @@ function Clients({ clients, onChangeClients }) {
 
               <div className="client-card-footer">
                 <button onClick={() => openEdit(client)}>Identidade visual</button>
+                <button onClick={() => onOpenNotes?.(client.id)}>Notas</button>
                 <button className="delete-client" onClick={() => deleteClient(client.id)}>Excluir</button>
               </div>
             </motion.article>
