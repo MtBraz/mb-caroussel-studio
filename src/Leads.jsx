@@ -19,6 +19,7 @@ import {
   registerContact,
   whatsappLink,
 } from './leads'
+import { financeSuggestions, hasTransactionForLead } from './finance'
 
 function emptyForm() {
   return {
@@ -35,7 +36,7 @@ function emptyForm() {
   }
 }
 
-function Leads({ leads, clients, onChangeLeads, onAddClient, onGoClients, onCreateProposal, focusItem }) {
+function Leads({ leads, clients, onChangeLeads, onAddClient, onGoClients, onCreateProposal, transactions = [], onLaunchFinance, onGoFinance, focusItem }) {
   const { toast, confetti } = useFeedback()
   const [search, setSearch] = useState('')
   const [originFilter, setOriginFilter] = useState('Todas')
@@ -271,6 +272,24 @@ function Leads({ leads, clients, onChangeLeads, onAddClient, onGoClients, onCrea
             Criar proposta
           </button>
         </div>
+
+        {lead.stage === 'Fechado' &&
+          (hasTransactionForLead(transactions, lead.id) ? (
+            <button type="button" className="lead-converted" onClick={onGoFinance}>
+              ✓ Receita já lançada no Financeiro — ver
+            </button>
+          ) : financeSuggestions({ leads: [lead], transactions })[0] ? (
+            <motion.button
+              type="button"
+              className="lead-convert"
+              onClick={() =>
+                onLaunchFinance?.(financeSuggestions({ leads: [lead], transactions })[0])
+              }
+              whileTap={{ scale: 0.98 }}
+            >
+              Lançar receita no Financeiro{lead.value ? ` · ${formatMoney(lead.value)}` : ''}
+            </motion.button>
+          ) : null)}
 
         {lead.stage === 'Fechado' &&
           (lead.convertedClientId ? (

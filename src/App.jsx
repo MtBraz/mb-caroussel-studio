@@ -18,6 +18,15 @@ import { TEMPLATES_KEY, projectFromTemplate, readTemplates, templateFromProject 
 import GlobalSearch from './GlobalSearch'
 import Approvals, { ApprovalCreateModal, ApprovalStatusChip } from './Approvals'
 import Proposals, { ProposalStatusChip } from './Proposals'
+import Finance from './Finance'
+import {
+  TRANSACTIONS_KEY,
+  financeSuggestions,
+  periodRange,
+  readTransactions,
+  summarize,
+  todayKey as financeTodayKey,
+} from './finance'
 import {
   PROPOSALS_KEY,
   proposalMetrics,
@@ -55,7 +64,7 @@ const CLIENTS_KEY = 'mb-carousel-clients'
 const PROJECTS_KEY = 'mb-carousel-projects'
 
 const navigation = [
-  { label: 'Workspace', items: ['Dashboard', 'Meus carrosséis', 'Calendário', 'Produção', 'Aprovações', 'Notas', 'Clientes', 'Leads', 'Propostas'] },
+  { label: 'Workspace', items: ['Dashboard', 'Meus carrosséis', 'Calendário', 'Produção', 'Aprovações', 'Notas', 'Clientes', 'Leads', 'Propostas', 'Financeiro'] },
   { label: 'Criação', items: ['Novo carrossel', 'Biblioteca de templates', 'Identidade visual'] },
   { label: 'Sistema', items: ['Configurações'] },
 ]
@@ -69,7 +78,8 @@ const icons = {
   Notas: '✎',
   Clientes: '♙',
   Leads: '◎',
-  Propostas: 'R$',
+  Propostas: '◧',
+  Financeiro: 'R$',
   'Novo carrossel': '+',
   'Biblioteca de templates': '▦',
   'Identidade visual': '◈',
@@ -136,6 +146,9 @@ function AppShell({ session, onSignOut }) {
   const [templates, setTemplates] = useState(() => readTemplates())
   const [approvals, setApprovals] = useState(() => readApprovals())
   const [proposals, setProposals] = useState(() => readProposals())
+  const [transactions, setTransactions] = useState(() => readTransactions())
+  // Sugestão de receita vinda de Propostas/Leads: Financeiro abre pré-preenchido.
+  const [financeSeed, setFinanceSeed] = useState(null)
   // Lead vindo do CRM: o gerador abre com a proposta pré-preenchida.
   const [proposalSeed, setProposalSeed] = useState(null)
   // Alvo do modal "Pedir aprovação": { project, post } (post pode ser null).
@@ -179,8 +192,8 @@ function AppShell({ session, onSignOut }) {
   const userId = session.user.id
   // Foto do que ja esta confirmado na nuvem; o push envia so a diferenca.
   const syncedRef = useRef(null)
-  const dataRef = useRef({ clients, projects, leads, posts, notes, templates, approvals, proposals })
-  useEffect(() => { dataRef.current = { clients, projects, leads, posts, notes, templates, approvals, proposals } })
+  const dataRef = useRef({ clients, projects, leads, posts, notes, templates, approvals, proposals, transactions })
+  useEffect(() => { dataRef.current = { clients, projects, leads, posts, notes, templates, approvals, proposals, transactions } })
   const syncTimer = useRef(null)
   const initialSyncDone = useRef(false)
 
@@ -194,6 +207,7 @@ function AppShell({ session, onSignOut }) {
       localStorage.setItem(TEMPLATES_KEY, JSON.stringify(data.templates))
       localStorage.setItem(APPROVALS_KEY, JSON.stringify(data.approvals || []))
       localStorage.setItem(PROPOSALS_KEY, JSON.stringify(data.proposals || []))
+      localStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(data.transactions || []))
       setStorageError(false)
       return true
     } catch {
@@ -211,6 +225,7 @@ function AppShell({ session, onSignOut }) {
     setTemplates(data.templates)
     setApprovals(data.approvals || [])
     setProposals(data.proposals || [])
+    setTransactions(data.transactions || [])
     writeLocal(data)
   }
 
@@ -253,7 +268,7 @@ function AppShell({ session, onSignOut }) {
         // Dados locais tem dono: se foram deixados por OUTRA conta neste
         // navegador, nunca migram para a conta atual — a nuvem manda.
         const localOwner = localStorage.getItem('mb-carousel-owner')
-        const empty = { clients: [], projects: [], leads: [], posts: [], notes: [], templates: [], approvals: [], proposals: [] }
+        const empty = { clients: [], projects: [], leads: [], posts: [], notes: [], templates: [], approvals: [], proposals: [], transactions: [] }
         const local = localOwner && localOwner !== userId ? empty : dataRef.current
         let base
         if (isEmptyData(cloud) && !isEmptyData(local)) {
@@ -313,6 +328,7 @@ function AppShell({ session, onSignOut }) {
         localStorage.removeItem(TEMPLATES_KEY)
         localStorage.removeItem(APPROVALS_KEY)
         localStorage.removeItem(PROPOSALS_KEY)
+        localStorage.removeItem(TRANSACTIONS_KEY)
         localStorage.removeItem('mb-carousel-owner')
       } catch { /* sem storage */ }
     }
@@ -409,6 +425,59 @@ function AppShell({ session, onSignOut }) {
       setStorageError(true)
     }
     scheduleSync()
+  }
+
+  function applyTransactions(nextTransactions) {
+    setTransactions(nextTransactions)
+    try {
+      localStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(nextTransactions))
+      setStorageError(false)
+    } catch {
+      setStorageError(true)
+    }
+    scheduleSync()
+  }
+
+  /* Financeiro (v16): botão "Lançar receita" em Propostas/Leads abre o
+     Financeiro com o formulário pré-preenchido (valor/cliente/vínculo).
+     Dispensar a sugestão grava a marca no registro de origem. */
+  function launchFinanceSuggestion(suggestion) {
+    setEditingId(null)
+    setFinanceSeed({
+      nonce: Date.now(),
+      draft: {
+        description: suggestion.description,
+        amount: suggestion.amount,
+        date: suggestion.date,
+        category: 'Projeto',
+        clientId: suggestion.clientId,
+        leadId: suggestion.leadId,
+        proposalId: suggestion.type === 'proposal' ? suggestion.id : '',
+        counterpartyName: suggestion.counterpartyName,
+        notes:
+          suggestion.type === 'proposal'
+            ? 'Proposta aprovada.'
+            : 'Lead fechado no CRM.',
+      },
+    })
+    setActive('Financeiro')
+  }
+
+  function dismissFinanceSuggestion(type, id) {
+    if (type === 'proposal') {
+      applyProposals(
+        proposals.map(item =>
+          item.id === id ? { ...item, financeSuggestionDismissed: true } : item,
+        ),
+      )
+    } else {
+      applyLeads(
+        leads.map(item =>
+          item.id === id ? { ...item, financeSuggestionDismissed: true } : item,
+        ),
+      )
+    }
+    toast('Beleza, não sugiro mais esse lançamento. Dá pra lançar na mão em Financeiro quando quiser.')
   }
 
   /* Gerador de proposta (v15): botão no CRM abre Propostas com nome,
@@ -521,7 +590,7 @@ function AppShell({ session, onSignOut }) {
   // couber no armazenamento, restaura os valores anteriores e avisa — nada
   // fica pela metade. nextLeads === null significa "backup antigo, sem o
   // campo leads": os leads atuais são preservados, nunca apagados.
-  function importData(nextClients, nextProjects, nextLeads, nextPosts, nextNotes, nextTemplates, nextApprovals, nextProposals) {
+  function importData(nextClients, nextProjects, nextLeads, nextPosts, nextNotes, nextTemplates, nextApprovals, nextProposals, nextTransactions) {
     const previousClients = localStorage.getItem(CLIENTS_KEY)
     const previousProjects = localStorage.getItem(PROJECTS_KEY)
     const previousLeads = localStorage.getItem(LEADS_KEY)
@@ -530,6 +599,7 @@ function AppShell({ session, onSignOut }) {
     const previousTemplates = localStorage.getItem(TEMPLATES_KEY)
     const previousApprovals = localStorage.getItem(APPROVALS_KEY)
     const previousProposals = localStorage.getItem(PROPOSALS_KEY)
+    const previousTransactions = localStorage.getItem(TRANSACTIONS_KEY)
     try {
       localStorage.setItem(CLIENTS_KEY, JSON.stringify(nextClients))
       localStorage.setItem(PROJECTS_KEY, JSON.stringify(nextProjects))
@@ -551,6 +621,9 @@ function AppShell({ session, onSignOut }) {
       if (nextProposals !== null && nextProposals !== undefined) {
         localStorage.setItem(PROPOSALS_KEY, JSON.stringify(nextProposals))
       }
+      if (nextTransactions !== null && nextTransactions !== undefined) {
+        localStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(nextTransactions))
+      }
     } catch {
       try {
         if (previousClients === null) localStorage.removeItem(CLIENTS_KEY)
@@ -569,6 +642,8 @@ function AppShell({ session, onSignOut }) {
         else localStorage.setItem(APPROVALS_KEY, previousApprovals)
         if (previousProposals === null) localStorage.removeItem(PROPOSALS_KEY)
         else localStorage.setItem(PROPOSALS_KEY, previousProposals)
+        if (previousTransactions === null) localStorage.removeItem(TRANSACTIONS_KEY)
+        else localStorage.setItem(TRANSACTIONS_KEY, previousTransactions)
       } catch {
         // Se nem restaurar couber, o aviso de armazenamento aparece.
         setStorageError(true)
@@ -583,6 +658,7 @@ function AppShell({ session, onSignOut }) {
     if (nextTemplates !== null) setTemplates(nextTemplates)
     if (nextApprovals !== null) setApprovals(nextApprovals)
     if (nextProposals !== null && nextProposals !== undefined) setProposals(nextProposals)
+    if (nextTransactions !== null && nextTransactions !== undefined) setTransactions(nextTransactions)
     setStorageError(false)
     scheduleSync()
     return true
@@ -598,6 +674,7 @@ function AppShell({ session, onSignOut }) {
       localStorage.removeItem(TEMPLATES_KEY)
       localStorage.removeItem(APPROVALS_KEY)
       localStorage.removeItem(PROPOSALS_KEY)
+      localStorage.removeItem(TRANSACTIONS_KEY)
     } catch {
       // Sem acesso ao armazenamento, ao menos limpa a tela.
     }
@@ -609,6 +686,7 @@ function AppShell({ session, onSignOut }) {
     setTemplates([])
     setApprovals([])
     setProposals([])
+    setTransactions([])
     setEditingId(null)
     setStorageError(false)
     scheduleSync()
@@ -779,6 +857,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
     else if (item.type === 'template') setActive('Biblioteca de templates')
     else if (item.type === 'lead') setActive('Leads')
     else if (item.type === 'proposal') setActive('Propostas')
+    else if (item.type === 'transaction') setActive('Financeiro')
   }
 
   function selectPage(item) {
@@ -809,6 +888,8 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
   const inProgress = projects.filter(p => p.status === 'Em edição').length
   const unseenApprovalCount = unseenResponses(approvals).length
   const proposalStats = proposalMetrics(proposals)
+  const financeMonth = summarize(transactions, periodRange('mes', financeTodayKey()))
+  const financeSuggestionCount = financeSuggestions({ proposals, leads, transactions }).length
   const sortedProjects = [...projects].sort(
     (a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0),
   )
@@ -1345,6 +1426,58 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           )}
         </motion.section>
 
+        <motion.section className="crm-section" variants={riseItem}>
+          <div className="section-header">
+            <div>
+              <div className="eyebrow">FINANCEIRO · ESTE MÊS</div>
+              <h2>Financeiro</h2>
+            </div>
+            <button className="text-button" onClick={() => setActive('Financeiro')}>
+              Abrir Financeiro <span className="btn-arrow">↗</span>
+            </button>
+          </div>
+          <div className="stats-grid crm-stats">
+            <button
+              type="button"
+              className="stat-card spotlight stat-card-button"
+              onMouseMove={spotlightMove}
+              onClick={() => setActive('Financeiro')}
+            >
+              <div className="stat-label">FATURAMENTO DO MÊS <span>R$</span></div>
+              <div className="stat-number stat-number-money">{formatMoney(financeMonth.received)}</div>
+              <div className="stat-foot">{financeMonth.receivedCount} receita(s) recebida(s)</div>
+            </button>
+            <button
+              type="button"
+              className="stat-card spotlight stat-card-button"
+              onMouseMove={spotlightMove}
+              onClick={() => setActive('Financeiro')}
+            >
+              <div className="stat-label">LUCRO REALIZADO <span>✓</span></div>
+              <div className="stat-number stat-number-money">{formatMoney(financeMonth.profit)}</div>
+              <div className="stat-foot">recebido − {formatMoney(financeMonth.paid)} pago</div>
+            </button>
+            <button
+              type="button"
+              className="stat-card spotlight stat-card-button"
+              onMouseMove={spotlightMove}
+              onClick={() => setActive('Financeiro')}
+            >
+              <div className="stat-label">A RECEBER NO MÊS <span>◷</span></div>
+              <div className="stat-number stat-number-money">{formatMoney(financeMonth.receivable)}</div>
+              <div className="stat-foot">
+                {financeMonth.receivableCount} pendente(s)
+                {financeMonth.overdueReceivable > 0
+                  ? ` · ${formatMoney(financeMonth.overdueReceivable)} atrasado`
+                  : ''}
+                {financeSuggestionCount > 0
+                  ? ` · ${financeSuggestionCount} receita(s) pra lançar`
+                  : ''}
+              </div>
+            </button>
+          </div>
+        </motion.section>
+
         <motion.section className="projects-section" variants={riseItem}>
           <div className="section-header">
             <div>
@@ -1456,6 +1589,14 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                         {crm.dueToday}
                       </span>
                     )}
+                    {item === 'Financeiro' && financeSuggestionCount > 0 && (
+                      <span
+                        className="nav-badge"
+                        aria-label={`${financeSuggestionCount} receita(s) sugerida(s) para lançar`}
+                      >
+                        {financeSuggestionCount}
+                      </span>
+                    )}
                   </button>
                 )
               })}
@@ -1467,7 +1608,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           <div className="plan-card">
             <div className="plan-title">Workspace na nuvem</div>
             <div className="plan-description">
-              Clientes, projetos, leads, posts, notas, templates, aprovações e propostas sincronizam com sua conta. Backup em Configurações continua valendo como cópia extra.
+              Clientes, projetos, leads, posts, notas, templates, aprovações, propostas e financeiro sincronizam com sua conta. Backup em Configurações continua valendo como cópia extra.
             </div>
           </div>
           <div className="sync-status" role="status">
@@ -1614,6 +1755,9 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             onAddClient={client => applyClients([...clients, client])}
             onGoClients={() => setActive('Clientes')}
             onCreateProposal={createProposalFromLead}
+            transactions={transactions}
+            onLaunchFinance={launchFinanceSuggestion}
+            onGoFinance={() => setActive('Financeiro')}
             focusItem={focusItem}
           />
         ) : active === 'Propostas' ? (
@@ -1627,6 +1771,21 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             onGoClients={() => setActive('Clientes')}
             seed={proposalSeed}
             onConsumeSeed={() => setProposalSeed(null)}
+            transactions={transactions}
+            onLaunchFinance={launchFinanceSuggestion}
+            onGoFinance={() => setActive('Financeiro')}
+            focusItem={focusItem}
+          />
+        ) : active === 'Financeiro' ? (
+          <Finance
+            transactions={transactions}
+            clients={clients}
+            leads={leads}
+            proposals={proposals}
+            onChangeTransactions={applyTransactions}
+            onDismissSuggestion={dismissFinanceSuggestion}
+            seed={financeSeed}
+            onConsumeSeed={() => setFinanceSeed(null)}
             focusItem={focusItem}
           />
         ) : active === 'Configurações' ? (
@@ -1639,6 +1798,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             templates={templates}
             approvals={approvals}
             proposals={proposals}
+            transactions={transactions}
             profile={profile}
             email={session.user.email}
             onSaveProfile={saveProfile}
@@ -1704,7 +1864,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                 <span className="mobile-nav-icon">⌕</span>
                 <span>Buscar</span>
               </button>
-              {['Propostas', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações'].map(
+              {['Financeiro', 'Propostas', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações'].map(
                 item => (
                   <button
                     key={item}
@@ -1719,6 +1879,9 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                     <span>{item}</span>
                     {item === 'Aprovações' && unseenApprovalCount > 0 && (
                       <span className="nav-badge">{unseenApprovalCount}</span>
+                    )}
+                    {item === 'Financeiro' && financeSuggestionCount > 0 && (
+                      <span className="nav-badge">{financeSuggestionCount}</span>
                     )}
                   </button>
                 ),
@@ -1737,7 +1900,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           { page: 'Leads', label: 'Leads' },
           { page: 'Mais', label: 'Mais' },
         ].map(item => {
-          const morePages = ['Propostas', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações']
+          const morePages = ['Financeiro', 'Propostas', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações']
           const isActive =
             item.page === 'Mais'
               ? morePages.includes(active) && !editingProject
@@ -1800,7 +1963,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
       </AnimatePresence>
       <GlobalSearch
         open={searchOpen}
-        data={{ clients, leads, posts, notes, projects, templates, proposals }}
+        data={{ clients, leads, posts, notes, projects, templates, proposals, transactions }}
         onClose={() => setSearchOpen(false)}
         onNavigate={navigateFromSearch}
       />

@@ -27,6 +27,7 @@ import {
   proposalWhatsAppText,
   sortProposals,
 } from './proposals'
+import { financeSuggestions, hasTransactionForProposal } from './finance'
 
 export function ProposalStatusChip({ proposal }) {
   const status = effectiveStatus(proposal)
@@ -229,6 +230,9 @@ function Proposals({
   onProposalSent,
   onConvertLead,
   onGoClients,
+  transactions = [],
+  onLaunchFinance,
+  onGoFinance,
   seed,
   onConsumeSeed,
   focusItem,
@@ -400,6 +404,51 @@ function Proposals({
     )
   }
 
+  /* Financeiro (v16): proposta aprovada sugere lançar a receita
+     (pré-preenchida com approvedValue/cliente). Já lançada vira
+     atalho; dispensada some daqui e do Financeiro. */
+  function financeBanner(proposal) {
+    if (effectiveStatus(proposal) !== 'aprovada') return null
+    if (hasTransactionForProposal(transactions, proposal.id)) {
+      return (
+        <button type="button" className="proposal-converted" onClick={onGoFinance}>
+          ✓ Receita já lançada no Financeiro — ver
+        </button>
+      )
+    }
+    const suggestion = financeSuggestions({ proposals: [proposal], leads: [], transactions })[0]
+    if (!suggestion) return null
+    return (
+      <div className="proposal-convert">
+        <span>
+          Proposta aprovada de <strong>{formatMoney(suggestion.amount)}</strong>. Lançar a
+          receita no Financeiro?
+        </span>
+        <div className="proposal-convert-actions">
+          <button
+            type="button"
+            className="proposal-action is-primary"
+            onClick={() => onLaunchFinance?.(suggestion)}
+          >
+            Lançar receita
+          </button>
+          <button
+            type="button"
+            className="proposal-action"
+            onClick={() => {
+              saveProposal({ ...proposal, financeSuggestionDismissed: true }, { silent: true })
+              if (draft?.id === proposal.id) {
+                setDraft({ ...draft, financeSuggestionDismissed: true })
+              }
+            }}
+          >
+            Agora não
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   /* ---------------- lista ---------------- */
 
   function validityLabel(proposal) {
@@ -544,6 +593,7 @@ function Proposals({
                     )}
                   </div>
                   {conversionBanner(proposal)}
+                  {financeBanner(proposal)}
                   <div className="proposal-card-actions">
                     <button type="button" className="proposal-action is-primary" onClick={() => openEditor(proposal)}>
                       Abrir
@@ -662,6 +712,7 @@ function Proposals({
           </div>
         )}
         {conversionBanner(draft)}
+        {financeBanner(draft)}
 
         <div className="proposal-form">
           <section className="proposal-form-card">

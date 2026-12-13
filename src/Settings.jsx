@@ -12,13 +12,15 @@ const NOTES_KEY = 'mb-carousel-notes'
 const TEMPLATES_KEY = 'mb-carousel-templates'
 const APPROVALS_KEY = 'mb-carousel-approvals'
 const PROPOSALS_KEY = 'mb-carousel-proposals'
+const TRANSACTIONS_KEY = 'mb-carousel-transactions'
 const BACKUP_APP = 'mb-carousel-studio'
-// v7 (v15) inclui proposals; v6 approvals; v5 templates; v4 notas; v3 posts; v2 leads.
-// Backups antigos, sem o campo leads/posts/notes/templates/approvals/proposals,
+// v8 (v16) inclui transactions (financeiro); v7 proposals; v6 approvals;
+// v5 templates; v4 notas; v3 posts; v2 leads.
+// Backups antigos, sem o campo leads/posts/notes/templates/approvals/proposals/transactions,
 // continuam válidos: importar um deles NUNCA apaga os dados atuais
 // daquela lista. Approvals no backup levam só o HASH do token — o
 // token puro do link nunca existiu fora do link copiado.
-const BACKUP_VERSION = 7
+const BACKUP_VERSION = 8
 // O localStorage costuma caber ~5 MB por origem.
 const STORAGE_LIMIT_BYTES = 5 * 1024 * 1024
 
@@ -40,7 +42,7 @@ function formatBytes(bytes) {
 function storageUsage() {
   let chars = 0
   try {
-    for (const key of [CLIENTS_KEY, PROJECTS_KEY, LEADS_KEY, POSTS_KEY, NOTES_KEY, TEMPLATES_KEY, APPROVALS_KEY, PROPOSALS_KEY]) {
+    for (const key of [CLIENTS_KEY, PROJECTS_KEY, LEADS_KEY, POSTS_KEY, NOTES_KEY, TEMPLATES_KEY, APPROVALS_KEY, PROPOSALS_KEY, TRANSACTIONS_KEY]) {
       chars += key.length + (localStorage.getItem(key)?.length || 0)
     }
   } catch {
@@ -81,6 +83,9 @@ function validateBackup(data) {
   }
   if (data.proposals !== undefined && (!Array.isArray(data.proposals) || !data.proposals.every(validItem))) {
     return 'Backup inválido: a lista de propostas está quebrada.'
+  }
+  if (data.transactions !== undefined && (!Array.isArray(data.transactions) || !data.transactions.every(validItem))) {
+    return 'Backup inválido: a lista de lançamentos do financeiro está quebrada.'
   }
   // Segurança: aprovação sem hash válido (ou com token puro) não entra.
   if (
@@ -144,7 +149,7 @@ async function processAvatarFile(file) {
   }
 }
 
-function Settings({ clients, projects, leads, posts, notes, templates, approvals = [], proposals = [], profile, email, onSaveProfile, onChangePassword, onSignOut, onImportData, onClearData, onChangePosts }) {
+function Settings({ clients, projects, leads, posts, notes, templates, approvals = [], proposals = [], transactions = [], profile, email, onSaveProfile, onChangePassword, onSignOut, onImportData, onClearData, onChangePosts }) {
   const { toast } = useFeedback()
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -240,6 +245,7 @@ function Settings({ clients, projects, leads, posts, notes, templates, approvals
       templates: readArray(TEMPLATES_KEY),
       approvals: readArray(APPROVALS_KEY),
       proposals: readArray(PROPOSALS_KEY),
+      transactions: readArray(TRANSACTIONS_KEY),
     }
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
@@ -254,7 +260,7 @@ function Settings({ clients, projects, leads, posts, notes, templates, approvals
     setError('')
     setMessage('')
     toast(
-      `Backup exportado: ${backup.clients.length} cliente(s), ${backup.projects.length} projeto(s), ${backup.leads.length} lead(s), ${backup.posts.length} post(s), ${backup.notes.length} nota(s), ${backup.templates.length} template(s), ${backup.approvals.length} aprovação(ões) e ${backup.proposals.length} proposta(s). Guarde num lugar seguro.`, 
+      `Backup exportado: ${backup.clients.length} cliente(s), ${backup.projects.length} projeto(s), ${backup.leads.length} lead(s), ${backup.posts.length} post(s), ${backup.notes.length} nota(s), ${backup.templates.length} template(s), ${backup.approvals.length} aprovação(ões) e ${backup.proposals.length} proposta(s) e ${backup.transactions.length} lançamento(s) do financeiro. Guarde num lugar seguro.`, 
     )
   }
 
@@ -288,10 +294,11 @@ function Settings({ clients, projects, leads, posts, notes, templates, approvals
         !Array.isArray(pending.templates) ? 'templates' : null,
         !Array.isArray(pending.approvals) ? 'aprovações' : null,
         !Array.isArray(pending.proposals) ? 'propostas' : null,
+        !Array.isArray(pending.transactions) ? 'lançamentos do financeiro' : null,
       ].filter(Boolean)
       const ok = window.confirm(
         preserved.length === 0
-          ? 'Substituir TUDO pelos dados do backup? Os clientes, projetos, leads, posts, notas, templates, aprovações e propostas atuais serão apagados. Essa ação não tem volta.'
+          ? 'Substituir TUDO pelos dados do backup? Os clientes, projetos, leads, posts, notas, templates, aprovações, propostas e lançamentos do financeiro atuais serão apagados. Essa ação não tem volta.'
           : `Substituir pelos dados do backup? Esse backup é antigo e não tem ${preserved.join(' nem ')} — seus ${preserved.join(' e ')} atuais serão PRESERVADOS. Essa ação não tem volta.`,
       )
       if (!ok) return
@@ -340,7 +347,14 @@ function Settings({ clients, projects, leads, posts, notes, templates, approvals
       : importMode === 'replace'
         ? pending.proposals
         : mergeById(proposals, pending.proposals)
-    const saved = onImportData(nextClients, nextProjects, nextLeads, nextPosts, nextNotes, nextTemplates, nextApprovals, nextProposals)
+    // Backup antigo (sem transactions): null = preservar o financeiro
+    // atual nos dois modos. Backup v8 traz a lista (mesmo vazia).
+    const nextTransactions = !Array.isArray(pending.transactions)
+      ? null
+      : importMode === 'replace'
+        ? pending.transactions
+        : mergeById(transactions, pending.transactions)
+    const saved = onImportData(nextClients, nextProjects, nextLeads, nextPosts, nextNotes, nextTemplates, nextApprovals, nextProposals, nextTransactions)
     if (!saved) {
       setError(
         'O backup não coube no armazenamento deste navegador e nada foi alterado. ' +
@@ -375,16 +389,20 @@ function Settings({ clients, projects, leads, posts, notes, templates, approvals
       nextProposals === null
         ? `${proposals.length} proposta(s) preservada(s) (backup antigo)`
         : `${nextProposals.length} proposta(s)`
+    const transactionsLabel =
+      nextTransactions === null
+        ? `${transactions.length} lançamento(s) do financeiro preservado(s) (backup antigo)`
+        : `${nextTransactions.length} lançamento(s) do financeiro`
     toast(
       importMode === 'replace'
-        ? `Backup restaurado: ${nextClients.length} cliente(s), ${nextProjects.length} projeto(s), ${leadsLabel}, ${postsLabel}, ${notesLabel}, ${templatesLabel}, ${approvalsLabel} e ${proposalsLabel}.`
-        : `Backup mesclado: ${nextClients.length} cliente(s), ${nextProjects.length} projeto(s), ${leadsLabel}, ${postsLabel}, ${notesLabel}, ${templatesLabel}, ${approvalsLabel} e ${proposalsLabel} neste navegador.`,
+        ? `Backup restaurado: ${nextClients.length} cliente(s), ${nextProjects.length} projeto(s), ${leadsLabel}, ${postsLabel}, ${notesLabel}, ${templatesLabel}, ${approvalsLabel}, ${proposalsLabel} e ${transactionsLabel}.`
+        : `Backup mesclado: ${nextClients.length} cliente(s), ${nextProjects.length} projeto(s), ${leadsLabel}, ${postsLabel}, ${notesLabel}, ${templatesLabel}, ${approvalsLabel}, ${proposalsLabel} e ${transactionsLabel} neste navegador.`,
     )
   }
 
   function clearAllData() {
     const first = window.confirm(
-      'Apagar TODOS os clientes, projetos, leads, posts, notas, templates, aprovações e propostas da sua conta, na nuvem e neste navegador? Os links de aprovação param de funcionar. Exporte um backup antes se quiser guardar.',
+      'Apagar TODOS os clientes, projetos, leads, posts, notas, templates, aprovações, propostas e lançamentos do financeiro da sua conta, na nuvem e neste navegador? Os links de aprovação param de funcionar. Exporte um backup antes se quiser guardar.',
     )
     if (!first) return
     const typed = window.prompt('Para confirmar, digite APAGAR:')
@@ -415,7 +433,7 @@ function Settings({ clients, projects, leads, posts, notes, templates, approvals
       </motion.section>
 
       <motion.div className="settings-warning" variants={riseItem}>
-        <strong>Onde seus dados moram:</strong> clientes, projetos, leads, posts, notas, templates, aprovações, propostas e imagens sincronizam
+        <strong>Onde seus dados moram:</strong> clientes, projetos, leads, posts, notas, templates, aprovações, propostas, financeiro e imagens sincronizam
         com a sua conta na nuvem (Supabase) e também ficam em cópia local neste navegador.
         Cada usuário só enxerga os próprios dados. O backup abaixo continua sendo sua cópia
         extra, fora da nuvem.
@@ -599,6 +617,10 @@ function Settings({ clients, projects, leads, posts, notes, templates, approvals
               <strong>{proposals.length}</strong>
             </li>
             <li>
+              <span>Lançamentos (financeiro)</span>
+              <strong>{transactions.length}</strong>
+            </li>
+            <li>
               <span>Slides</span>
               <strong>{slideCount}</strong>
             </li>
@@ -612,7 +634,7 @@ function Settings({ clients, projects, leads, posts, notes, templates, approvals
         <motion.div className="settings-card spotlight" variants={riseItem} onMouseMove={spotlightMove}>
           <div className="panel-title">BACKUP</div>
           <p className="settings-note">
-            Baixa um arquivo JSON com clientes, projetos, leads, posts, notas, templates, aprovações, propostas e imagens. (Nas aprovações vai só a impressão digital do link, nunca o link em si.) Guarde no Drive, no
+            Baixa um arquivo JSON com clientes, projetos, leads, posts, notas, templates, aprovações, propostas, lançamentos do financeiro e imagens. (Nas aprovações vai só a impressão digital do link, nunca o link em si.) Guarde no Drive, no
             e-mail ou num pen drive — é a sua cópia de segurança.
           </p>
           <motion.button
@@ -683,11 +705,16 @@ function Settings({ clients, projects, leads, posts, notes, templates, approvals
                 )}
                 {Array.isArray(pending.proposals) && (
                   <>
-                    {' '}e <strong>{pending.proposals.length} proposta(s)</strong>
+                    {', '}<strong>{pending.proposals.length} proposta(s)</strong>
                   </>
                 )}
-                {(!Array.isArray(pending.leads) || !Array.isArray(pending.posts) || !Array.isArray(pending.notes) || !Array.isArray(pending.templates) || !Array.isArray(pending.approvals) || !Array.isArray(pending.proposals)) && (
-                  <> — backup antigo: {[!Array.isArray(pending.leads) ? 'leads' : null, !Array.isArray(pending.posts) ? 'posts' : null, !Array.isArray(pending.notes) ? 'notas' : null, !Array.isArray(pending.templates) ? 'templates' : null, !Array.isArray(pending.approvals) ? 'aprovações' : null, !Array.isArray(pending.proposals) ? 'propostas' : null].filter(Boolean).join(', ')} atuais serão preservados</>
+                {Array.isArray(pending.transactions) && (
+                  <>
+                    {' '}e <strong>{pending.transactions.length} lançamento(s) do financeiro</strong>
+                  </>
+                )}
+                {(!Array.isArray(pending.leads) || !Array.isArray(pending.posts) || !Array.isArray(pending.notes) || !Array.isArray(pending.templates) || !Array.isArray(pending.approvals) || !Array.isArray(pending.proposals) || !Array.isArray(pending.transactions)) && (
+                  <> — backup antigo: {[!Array.isArray(pending.leads) ? 'leads' : null, !Array.isArray(pending.posts) ? 'posts' : null, !Array.isArray(pending.notes) ? 'notas' : null, !Array.isArray(pending.templates) ? 'templates' : null, !Array.isArray(pending.approvals) ? 'aprovações' : null, !Array.isArray(pending.proposals) ? 'propostas' : null, !Array.isArray(pending.transactions) ? 'lançamentos do financeiro' : null].filter(Boolean).join(', ')} atuais serão preservados</>
                 )}
                 {pending.exportedAt
                   ? `, exportado em ${new Date(pending.exportedAt).toLocaleString('pt-BR')}`
@@ -705,7 +732,7 @@ function Settings({ clients, projects, leads, posts, notes, templates, approvals
                   <span>
                     <strong>Mesclar</strong>
                     <small>
-                      Junta com os dados atuais. Se o mesmo cliente/projeto/lead/post/nota/template/aprovação/proposta existir
+                      Junta com os dados atuais. Se o mesmo cliente/projeto/lead/post/nota/template/aprovação/proposta/lançamento existir
                       nos dois, vale a versão do backup.
                     </small>
                   </span>
@@ -753,7 +780,7 @@ function Settings({ clients, projects, leads, posts, notes, templates, approvals
         <motion.div className="settings-card danger" variants={riseItem}>
           <div className="panel-title">ZONA DE PERIGO</div>
           <p className="settings-note">
-            Apaga clientes, projetos, leads, posts, notas, templates, aprovações e propostas da sua conta (nuvem e cópia local) — os links de aprovação param de funcionar. Não afeta o código no GitHub nem
+            Apaga clientes, projetos, leads, posts, notas, templates, aprovações, propostas e lançamentos do financeiro da sua conta (nuvem e cópia local) — os links de aprovação param de funcionar. Não afeta o código no GitHub nem
             backups que você já exportou.
           </p>
           <motion.button

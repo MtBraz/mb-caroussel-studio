@@ -1,5 +1,5 @@
 /* Busca global (v12, +templates na v13, +propostas na v15) — lógica pura, sem React.
-   Busca em clientes, leads, posts, notas, projetos, templates e propostas por título/nome,
+   Busca em clientes, leads, posts, notas, projetos, templates, propostas e lançamentos do financeiro por título/nome,
    tags e campos de contexto, ignorando acento e caixa. Resultado:
    grupos por tipo, cada item { type, id, title, subtitle, score }. */
 
@@ -13,6 +13,7 @@ export const SEARCH_GROUPS = [
   { type: 'client', label: 'Clientes' },
   { type: 'lead', label: 'Leads' },
   { type: 'proposal', label: 'Propostas' },
+  { type: 'transaction', label: 'Financeiro' },
 ]
 
 const MAX_PER_GROUP = 6
@@ -55,7 +56,7 @@ export function searchAll(data, query) {
   const projects = data?.projects || []
   const clientName = id => clients.find(client => client.id === id)?.name || ''
 
-  const byType = { post: [], project: [], template: [], note: [], client: [], lead: [], proposal: [] }
+  const byType = { post: [], project: [], template: [], note: [], client: [], lead: [], proposal: [], transaction: [] }
 
   for (const post of posts) {
     const score = scoreMatch(
@@ -189,6 +190,30 @@ export function searchAll(data, query) {
         .join(' · ') || 'Proposta',
       score,
       sortKey: proposal.updatedAt || proposal.createdAt || '',
+    })
+  }
+
+  for (const transaction of data?.transactions || []) {
+    const score = scoreMatch(
+      transaction.description,
+      `${transaction.category || ''} ${transaction.counterpartyName || ''} ${transaction.kind || ''} ${transaction.status || ''} ${transaction.notes || ''} ${clientName(transaction.clientId)}`,
+      term,
+    )
+    if (score < 0) continue
+    byType.transaction.push({
+      type: 'transaction',
+      id: transaction.id,
+      title: transaction.description || 'Lançamento sem descrição',
+      subtitle: [
+        transaction.kind === 'despesa' ? 'Despesa' : 'Receita',
+        transaction.category,
+        transaction.counterpartyName,
+        transaction.recurrence ? 'recorrente' : formatPostDate(transaction.date),
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      score,
+      sortKey: transaction.date || '',
     })
   }
 
