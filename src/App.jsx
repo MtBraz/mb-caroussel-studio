@@ -6,6 +6,8 @@ import { riseItem, spotlightMove, staggerContainer, useFeedback } from './anim'
 import Clients from './Clients'
 import Editor from './Editor'
 import Leads from './Leads'
+import Calendar from './Calendar'
+import { POSTS_KEY, formatDayLabel, readPosts, upcomingPosts } from './posts'
 import Settings from './Settings'
 import Login, { ConfigMissing } from './Login'
 import { getSupabase, isConfigured, isEmptyData, pullAll, pushDiff, translateAuthError } from './cloud.js'
@@ -24,7 +26,7 @@ const CLIENTS_KEY = 'mb-carousel-clients'
 const PROJECTS_KEY = 'mb-carousel-projects'
 
 const navigation = [
-  { label: 'Workspace', items: ['Dashboard', 'Meus carrosséis', 'Clientes', 'Leads'] },
+  { label: 'Workspace', items: ['Dashboard', 'Meus carrosséis', 'Calendário', 'Clientes', 'Leads'] },
   { label: 'Criação', items: ['Novo carrossel', 'Biblioteca de templates', 'Identidade visual'] },
   { label: 'Sistema', items: ['Configurações'] },
 ]
@@ -32,6 +34,7 @@ const navigation = [
 const icons = {
   Dashboard: '◫',
   'Meus carrosséis': '▤',
+  Calendário: '▦',
   Clientes: '♙',
   Leads: '◎',
   'Novo carrossel': '+',
@@ -101,6 +104,7 @@ function AppShell({ session, onSignOut }) {
   const [clients, setClients] = useState(() => readStorage(CLIENTS_KEY))
   const [projects, setProjects] = useState(() => readStorage(PROJECTS_KEY))
   const [leads, setLeads] = useState(() => readLeads())
+  const [posts, setPosts] = useState(() => readPosts())
   const [editingId, setEditingId] = useState(null)
   const [storageError, setStorageError] = useState(false)
   // carregando | salvo | salvando | erro
@@ -134,8 +138,8 @@ function AppShell({ session, onSignOut }) {
   const userId = session.user.id
   // Foto do que ja esta confirmado na nuvem; o push envia so a diferenca.
   const syncedRef = useRef(null)
-  const dataRef = useRef({ clients, projects, leads })
-  useEffect(() => { dataRef.current = { clients, projects, leads } })
+  const dataRef = useRef({ clients, projects, leads, posts })
+  useEffect(() => { dataRef.current = { clients, projects, leads, posts } })
   const syncTimer = useRef(null)
   const initialSyncDone = useRef(false)
 
@@ -144,6 +148,7 @@ function AppShell({ session, onSignOut }) {
       localStorage.setItem(CLIENTS_KEY, JSON.stringify(data.clients))
       localStorage.setItem(PROJECTS_KEY, JSON.stringify(data.projects))
       localStorage.setItem(LEADS_KEY, JSON.stringify(data.leads))
+      localStorage.setItem(POSTS_KEY, JSON.stringify(data.posts))
       setStorageError(false)
       return true
     } catch {
@@ -156,6 +161,7 @@ function AppShell({ session, onSignOut }) {
     setClients(data.clients)
     setProjects(data.projects)
     setLeads(data.leads)
+    setPosts(data.posts)
     writeLocal(data)
   }
 
@@ -199,10 +205,10 @@ function AppShell({ session, onSignOut }) {
         // navegador, nunca migram para a conta atual — a nuvem manda.
         const localOwner = localStorage.getItem('mb-carousel-owner')
         const local = localOwner && localOwner !== userId
-          ? { clients: [], projects: [], leads: [] }
+          ? { clients: [], projects: [], leads: [], posts: [] }
           : dataRef.current
         if (isEmptyData(cloud) && !isEmptyData(local)) {
-          await pushDiff(supabase, userId, { clients: [], projects: [], leads: [] }, local)
+          await pushDiff(supabase, userId, { clients: [], projects: [], leads: [], posts: [] }, local)
           syncedRef.current = JSON.parse(JSON.stringify(local))
           toast('Seus dados locais foram migrados para a nuvem. Agora loga de qualquer aparelho que tá tudo lá.')
         } else {
@@ -238,6 +244,7 @@ function AppShell({ session, onSignOut }) {
         localStorage.removeItem(CLIENTS_KEY)
         localStorage.removeItem(PROJECTS_KEY)
         localStorage.removeItem(LEADS_KEY)
+        localStorage.removeItem(POSTS_KEY)
         localStorage.removeItem('mb-carousel-owner')
       } catch { /* sem storage */ }
     }
@@ -281,19 +288,34 @@ function AppShell({ session, onSignOut }) {
     scheduleSync()
   }
 
+  function applyPosts(nextPosts) {
+    setPosts(nextPosts)
+    try {
+      localStorage.setItem(POSTS_KEY, JSON.stringify(nextPosts))
+      setStorageError(false)
+    } catch {
+      setStorageError(true)
+    }
+    scheduleSync()
+  }
+
   // Importação de backup: grava clientes, projetos e leads juntos. Se não
   // couber no armazenamento, restaura os valores anteriores e avisa — nada
   // fica pela metade. nextLeads === null significa "backup antigo, sem o
   // campo leads": os leads atuais são preservados, nunca apagados.
-  function importData(nextClients, nextProjects, nextLeads) {
+  function importData(nextClients, nextProjects, nextLeads, nextPosts) {
     const previousClients = localStorage.getItem(CLIENTS_KEY)
     const previousProjects = localStorage.getItem(PROJECTS_KEY)
     const previousLeads = localStorage.getItem(LEADS_KEY)
+    const previousPosts = localStorage.getItem(POSTS_KEY)
     try {
       localStorage.setItem(CLIENTS_KEY, JSON.stringify(nextClients))
       localStorage.setItem(PROJECTS_KEY, JSON.stringify(nextProjects))
       if (nextLeads !== null) {
         localStorage.setItem(LEADS_KEY, JSON.stringify(nextLeads))
+      }
+      if (nextPosts !== null) {
+        localStorage.setItem(POSTS_KEY, JSON.stringify(nextPosts))
       }
     } catch {
       try {
@@ -303,6 +325,8 @@ function AppShell({ session, onSignOut }) {
         else localStorage.setItem(PROJECTS_KEY, previousProjects)
         if (previousLeads === null) localStorage.removeItem(LEADS_KEY)
         else localStorage.setItem(LEADS_KEY, previousLeads)
+        if (previousPosts === null) localStorage.removeItem(POSTS_KEY)
+        else localStorage.setItem(POSTS_KEY, previousPosts)
       } catch {
         // Se nem restaurar couber, o aviso de armazenamento aparece.
         setStorageError(true)
@@ -312,6 +336,7 @@ function AppShell({ session, onSignOut }) {
     setClients(nextClients)
     setProjects(nextProjects)
     if (nextLeads !== null) setLeads(nextLeads)
+    if (nextPosts !== null) setPosts(nextPosts)
     setStorageError(false)
     scheduleSync()
     return true
@@ -322,12 +347,14 @@ function AppShell({ session, onSignOut }) {
       localStorage.removeItem(CLIENTS_KEY)
       localStorage.removeItem(PROJECTS_KEY)
       localStorage.removeItem(LEADS_KEY)
+      localStorage.removeItem(POSTS_KEY)
     } catch {
       // Sem acesso ao armazenamento, ao menos limpa a tela.
     }
     setClients([])
     setProjects([])
     setLeads([])
+    setPosts([])
     setEditingId(null)
     setStorageError(false)
     scheduleSync()
@@ -651,6 +678,47 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           )}
         </motion.section>
 
+
+        <motion.section className="crm-section" variants={riseItem}>
+          <div className="section-header">
+            <div>
+              <div className="eyebrow">CALENDÁRIO · PRÓXIMOS 7 DIAS</div>
+              <h2>Próximos posts</h2>
+            </div>
+            <button className="text-button" onClick={() => setActive('Calendário')}>
+              Abrir Calendário <span className="btn-arrow">↗</span>
+            </button>
+          </div>
+          {upcomingPosts(posts).length > 0 ? (
+            <div className="followup-list">
+              {upcomingPosts(posts).map(post => (
+                <button
+                  key={post.id}
+                  type="button"
+                  className="followup-row"
+                  onClick={() => setActive('Calendário')}
+                >
+                  <span className="followup-name">
+                    <strong>{post.title}</strong>
+                    <small>
+                      {[post.format, clients.find(c => c.id === post.clientId)?.name || 'Sem cliente', post.status, post.cta ? `CTA: ${post.cta}` : '']
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </small>
+                  </span>
+                  <span className="followup-when today">
+                    {formatDayLabel(post.date).toUpperCase()}{post.time ? ` · ${post.time}` : ''}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="followup-empty">
+              Nenhum post nos próximos 7 dias. Agenda no Calendário e ele aparece aqui.
+            </div>
+          )}
+        </motion.section>
+
         <motion.section className="projects-section" variants={riseItem}>
           <div className="section-header">
             <div>
@@ -796,7 +864,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           <div className="plan-card">
             <div className="plan-title">Workspace na nuvem</div>
             <div className="plan-description">
-              Clientes, projetos e leads sincronizam com sua conta. Backup em Configurações continua valendo como cópia extra.
+              Clientes, projetos, leads e posts sincronizam com sua conta. Backup em Configurações continua valendo como cópia extra.
             </div>
           </div>
           <div className="sync-status" role="status">
@@ -872,6 +940,8 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
               setActive('Clientes')
             }}
           />
+        ) : active === 'Calendário' ? (
+          <Calendar posts={posts} clients={clients} onChangePosts={applyPosts} />
         ) : active === 'Clientes' ? (
           <Clients clients={clients} onChangeClients={applyClients} />
         ) : active === 'Leads' ? (
@@ -887,6 +957,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             clients={clients}
             projects={projects}
             leads={leads}
+            posts={posts}
             profile={profile}
             email={session.user.email}
             onSaveProfile={saveProfile}
@@ -909,6 +980,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
         {[
           { page: 'Dashboard', label: 'Início' },
           { page: 'Meus carrosséis', label: 'Carrosséis' },
+          { page: 'Calendário', label: 'Agenda' },
           { page: null, label: 'Novo' },
           { page: 'Clientes', label: 'Clientes' },
           { page: 'Leads', label: 'Leads' },

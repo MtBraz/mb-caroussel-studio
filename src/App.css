@@ -1137,7 +1137,7 @@ a:focus-visible {
 
   .mobile-nav {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(7, 1fr);
     position: fixed;
     left: 0; right: 0; bottom: 0;
     z-index: 60;
@@ -1182,6 +1182,8 @@ a:focus-visible {
 }
 
 @media (max-width: 480px) {
+  .mobile-nav-item { font-size: 9px; }
+  .mobile-nav-icon { font-size: 17px; }
   .stats-grid { grid-template-columns: 1fr 1fr; }
   .topbar { padding: 8px 14px; }
   .page-content { padding: 20px 14px 24px; }
