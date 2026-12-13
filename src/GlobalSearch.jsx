@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import './GlobalSearch.css'
 import { searchAll, searchSuggestions } from './search'
 
-const TYPE_ICONS = { post: '▦', project: '▤', template: '▧', note: '✎', client: '♙', lead: '◎' }
+const TYPE_ICONS = { post: '▦', project: '▤', template: '▧', note: '✎', client: '♙', lead: '◎', proposal: 'R$' }
 
 /* Busca global (v12): Ctrl+K / Cmd+K ou botão na topbar. Resultados
    agrupados por tipo; setas + Enter + Esc; clicar/Enter navega para o

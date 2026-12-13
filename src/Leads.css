@@ -560,3 +560,10 @@
   .lead-actions button, .lead-move select { min-height: 44px; }
   .lead-search input, .lead-toolbar select { font-size: 16px; min-height: 48px; }
 }
+
+/* v15: atalho do CRM pro gerador de proposta */
+.lead-action.lead-proposal {
+  border-color: rgba(216, 255, 62, 0.55);
+  color: var(--lima);
+  font-weight: 700;
+}

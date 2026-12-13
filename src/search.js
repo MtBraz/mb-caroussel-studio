@@ -1,5 +1,5 @@
-/* Busca global (v12, +templates na v13) — lógica pura, sem React.
-   Busca em clientes, leads, posts, notas, projetos e templates por título/nome,
+/* Busca global (v12, +templates na v13, +propostas na v15) — lógica pura, sem React.
+   Busca em clientes, leads, posts, notas, projetos, templates e propostas por título/nome,
    tags e campos de contexto, ignorando acento e caixa. Resultado:
    grupos por tipo, cada item { type, id, title, subtitle, score }. */
 
@@ -12,6 +12,7 @@ export const SEARCH_GROUPS = [
   { type: 'note', label: 'Notas' },
   { type: 'client', label: 'Clientes' },
   { type: 'lead', label: 'Leads' },
+  { type: 'proposal', label: 'Propostas' },
 ]
 
 const MAX_PER_GROUP = 6
@@ -54,7 +55,7 @@ export function searchAll(data, query) {
   const projects = data?.projects || []
   const clientName = id => clients.find(client => client.id === id)?.name || ''
 
-  const byType = { post: [], project: [], template: [], note: [], client: [], lead: [] }
+  const byType = { post: [], project: [], template: [], note: [], client: [], lead: [], proposal: [] }
 
   for (const post of posts) {
     const score = scoreMatch(
@@ -168,6 +169,26 @@ export function searchAll(data, query) {
       subtitle: [lead.stage, lead.service, lead.instagram].filter(Boolean).join(' · ') || 'Lead',
       score,
       sortKey: lead.createdAt || '',
+    })
+  }
+
+  for (const proposal of data?.proposals || []) {
+    const itemsText = (proposal.items || []).map(item => item.description || '').join(' ')
+    const score = scoreMatch(
+      proposal.title || proposal.clientName,
+      `${proposal.clientName || ''} ${proposal.company || ''} ${proposal.status || ''} ${itemsText}`,
+      term,
+    )
+    if (score < 0) continue
+    byType.proposal.push({
+      type: 'proposal',
+      id: proposal.id,
+      title: proposal.title || 'Proposta sem título',
+      subtitle: [proposal.clientName, proposal.company, proposal.status]
+        .filter(Boolean)
+        .join(' · ') || 'Proposta',
+      score,
+      sortKey: proposal.updatedAt || proposal.createdAt || '',
     })
   }
 

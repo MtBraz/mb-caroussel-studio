@@ -5,6 +5,8 @@ import { CountUp } from './feedback'
 import { riseItem, spotlightMove, staggerContainer, useFeedback } from './anim'
 import {
   OPEN_STAGES,
+  clientFromLead,
+  findClientForLead,
   ORIGINS,
   STAGES,
   addDaysKey,
@@ -33,14 +35,7 @@ function emptyForm() {
   }
 }
 
-function normalize(text) {
-  return String(text || '')
-    .trim()
-    .toLowerCase()
-    .replace(/^@/, '')
-}
-
-function Leads({ leads, clients, onChangeLeads, onAddClient, onGoClients, focusItem }) {
+function Leads({ leads, clients, onChangeLeads, onAddClient, onGoClients, onCreateProposal, focusItem }) {
   const { toast, confetti } = useFeedback()
   const [search, setSearch] = useState('')
   const [originFilter, setOriginFilter] = useState('Todas')
@@ -176,33 +171,13 @@ function Leads({ leads, clients, onChangeLeads, onAddClient, onGoClients, focusI
   }
 
   function convertToClient(lead) {
-    const existing = clients.find(
-      client =>
-        normalize(client.name) === normalize(lead.name) ||
-        (lead.instagram &&
-          client.instagram &&
-          normalize(client.instagram) === normalize(lead.instagram)),
-    )
-
+    const existing = findClientForLead(clients, lead)
     let clientId = existing?.id
     if (!existing) {
-      clientId = crypto.randomUUID()
-      onAddClient({
-        id: clientId,
-        name: lead.name,
-        instagram: lead.instagram || '',
-        niche: '',
-        primaryColor: '#D8FF3E',
-        secondaryColor: '#0A0A0A',
-        font: 'Syne',
-        tone: '',
-        audience: '',
-        notes: `Virou cliente pelo CRM (origem: ${lead.origin || '—'}${lead.service ? ` · serviço: ${lead.service}` : ''}). Ajuste cores e identidade aqui.`,
-        logo: '',
-        createdAt: new Date().toISOString(),
-      })
+      const client = clientFromLead(lead)
+      clientId = client.id
+      onAddClient(client)
     }
-
     updateLead({ ...lead, convertedClientId: clientId })
     toast(
       existing
@@ -286,6 +261,14 @@ function Leads({ leads, clients, onChangeLeads, onAddClient, onGoClients, focusI
           )}
           <button type="button" className="lead-action" onClick={() => openEdit(lead)}>
             Editar
+          </button>
+          <button
+            type="button"
+            className="lead-action lead-proposal"
+            onClick={() => onCreateProposal?.(lead)}
+            title="Abre o gerador de proposta já com nome, serviço e valor deste lead"
+          >
+            Criar proposta
           </button>
         </div>
 
@@ -632,6 +615,19 @@ function Leads({ leads, clients, onChangeLeads, onAddClient, onGoClients, focusI
               </div>
 
               <div className="modal-footer">
+                {editingId && (
+                  <button
+                    type="button"
+                    className="cancel-button"
+                    onClick={() => {
+                      const lead = leads.find(item => item.id === editingId)
+                      setModalOpen(false)
+                      if (lead) onCreateProposal?.(lead)
+                    }}
+                  >
+                    Criar proposta
+                  </button>
+                )}
                 <button
                   type="button"
                   className="cancel-button"

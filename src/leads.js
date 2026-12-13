@@ -189,3 +189,43 @@ export function registerContact(lead) {
     nextFollowUp: addDaysKey(count === 1 ? 3 : 7),
   }
 }
+
+/* ---------- lead -> cliente (CRM v6, reaproveitado na proposta v15) ----------
+   Acha o cliente já cadastrado (nome ou @ iguais) pra nunca duplicar,
+   ou monta o cadastro novo a partir do lead. */
+function normalizeIdentity(text) {
+  return String(text || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^@/, '')
+}
+
+export function findClientForLead(clients, lead) {
+  if (!lead) return null
+  return (
+    (clients || []).find(
+      client =>
+        normalizeIdentity(client.name) === normalizeIdentity(lead.name) ||
+        (lead.instagram &&
+          client.instagram &&
+          normalizeIdentity(client.instagram) === normalizeIdentity(lead.instagram)),
+    ) || null
+  )
+}
+
+export function clientFromLead(lead) {
+  return {
+    id: crypto.randomUUID(),
+    name: lead.name,
+    instagram: lead.instagram || '',
+    niche: '',
+    primaryColor: '#D8FF3E',
+    secondaryColor: '#0A0A0A',
+    font: 'Syne',
+    tone: '',
+    audience: '',
+    notes: `Virou cliente pelo CRM (origem: ${lead.origin || '—'}${lead.service ? ` · serviço: ${lead.service}` : ''}). Ajuste cores e identidade aqui.`,
+    logo: '',
+    createdAt: new Date().toISOString(),
+  }
+}

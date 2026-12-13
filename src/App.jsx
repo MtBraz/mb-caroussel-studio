@@ -17,6 +17,14 @@ import Identity from './Identity'
 import { TEMPLATES_KEY, projectFromTemplate, readTemplates, templateFromProject } from './templates'
 import GlobalSearch from './GlobalSearch'
 import Approvals, { ApprovalCreateModal, ApprovalStatusChip } from './Approvals'
+import Proposals, { ProposalStatusChip } from './Proposals'
+import {
+  PROPOSALS_KEY,
+  proposalMetrics,
+  proposalTotal,
+  readProposals,
+  sortProposals,
+} from './proposals'
 import PublicApproval from './PublicApproval'
 import {
   APPROVALS_KEY,
@@ -31,7 +39,10 @@ import Login, { ConfigMissing } from './Login'
 import { getSupabase, isConfigured, isEmptyData, pullAll, pullApprovals, pushDiff, translateAuthError } from './cloud.js'
 import {
   LEADS_KEY,
+  applyStageChange,
+  clientFromLead,
   dueLeads,
+  findClientForLead,
   followUpState,
   formatDateKey,
   formatMoney,
@@ -44,7 +55,7 @@ const CLIENTS_KEY = 'mb-carousel-clients'
 const PROJECTS_KEY = 'mb-carousel-projects'
 
 const navigation = [
-  { label: 'Workspace', items: ['Dashboard', 'Meus carrosséis', 'Calendário', 'Produção', 'Aprovações', 'Notas', 'Clientes', 'Leads'] },
+  { label: 'Workspace', items: ['Dashboard', 'Meus carrosséis', 'Calendário', 'Produção', 'Aprovações', 'Notas', 'Clientes', 'Leads', 'Propostas'] },
   { label: 'Criação', items: ['Novo carrossel', 'Biblioteca de templates', 'Identidade visual'] },
   { label: 'Sistema', items: ['Configurações'] },
 ]
@@ -58,6 +69,7 @@ const icons = {
   Notas: '✎',
   Clientes: '♙',
   Leads: '◎',
+  Propostas: 'R$',
   'Novo carrossel': '+',
   'Biblioteca de templates': '▦',
   'Identidade visual': '◈',
@@ -123,6 +135,9 @@ function AppShell({ session, onSignOut }) {
   const [notes, setNotes] = useState(() => readNotes())
   const [templates, setTemplates] = useState(() => readTemplates())
   const [approvals, setApprovals] = useState(() => readApprovals())
+  const [proposals, setProposals] = useState(() => readProposals())
+  // Lead vindo do CRM: o gerador abre com a proposta pré-preenchida.
+  const [proposalSeed, setProposalSeed] = useState(null)
   // Alvo do modal "Pedir aprovação": { project, post } (post pode ser null).
   const [approvalTarget, setApprovalTarget] = useState(null)
   const [identityClientId, setIdentityClientId] = useState('')
@@ -164,8 +179,8 @@ function AppShell({ session, onSignOut }) {
   const userId = session.user.id
   // Foto do que ja esta confirmado na nuvem; o push envia so a diferenca.
   const syncedRef = useRef(null)
-  const dataRef = useRef({ clients, projects, leads, posts, notes, templates, approvals })
-  useEffect(() => { dataRef.current = { clients, projects, leads, posts, notes, templates, approvals } })
+  const dataRef = useRef({ clients, projects, leads, posts, notes, templates, approvals, proposals })
+  useEffect(() => { dataRef.current = { clients, projects, leads, posts, notes, templates, approvals, proposals } })
   const syncTimer = useRef(null)
   const initialSyncDone = useRef(false)
 
@@ -178,6 +193,7 @@ function AppShell({ session, onSignOut }) {
       localStorage.setItem(NOTES_KEY, JSON.stringify(data.notes))
       localStorage.setItem(TEMPLATES_KEY, JSON.stringify(data.templates))
       localStorage.setItem(APPROVALS_KEY, JSON.stringify(data.approvals || []))
+      localStorage.setItem(PROPOSALS_KEY, JSON.stringify(data.proposals || []))
       setStorageError(false)
       return true
     } catch {
@@ -194,6 +210,7 @@ function AppShell({ session, onSignOut }) {
     setNotes(data.notes)
     setTemplates(data.templates)
     setApprovals(data.approvals || [])
+    setProposals(data.proposals || [])
     writeLocal(data)
   }
 
@@ -236,7 +253,7 @@ function AppShell({ session, onSignOut }) {
         // Dados locais tem dono: se foram deixados por OUTRA conta neste
         // navegador, nunca migram para a conta atual — a nuvem manda.
         const localOwner = localStorage.getItem('mb-carousel-owner')
-        const empty = { clients: [], projects: [], leads: [], posts: [], notes: [], templates: [], approvals: [] }
+        const empty = { clients: [], projects: [], leads: [], posts: [], notes: [], templates: [], approvals: [], proposals: [] }
         const local = localOwner && localOwner !== userId ? empty : dataRef.current
         let base
         if (isEmptyData(cloud) && !isEmptyData(local)) {
@@ -295,6 +312,7 @@ function AppShell({ session, onSignOut }) {
         localStorage.removeItem(NOTES_KEY)
         localStorage.removeItem(TEMPLATES_KEY)
         localStorage.removeItem(APPROVALS_KEY)
+        localStorage.removeItem(PROPOSALS_KEY)
         localStorage.removeItem('mb-carousel-owner')
       } catch { /* sem storage */ }
     }
@@ -382,6 +400,51 @@ function AppShell({ session, onSignOut }) {
     scheduleSync()
   }
 
+  function applyProposals(nextProposals) {
+    setProposals(nextProposals)
+    try {
+      localStorage.setItem(PROPOSALS_KEY, JSON.stringify(nextProposals))
+      setStorageError(false)
+    } catch {
+      setStorageError(true)
+    }
+    scheduleSync()
+  }
+
+  /* Gerador de proposta (v15): botão no CRM abre Propostas com nome,
+     serviço e valor do lead pré-preenchidos. */
+  function createProposalFromLead(lead) {
+    setEditingId(null)
+    setProposalSeed({ lead, nonce: Date.now() })
+    setActive('Propostas')
+  }
+
+  /* Proposta marcada como enviada: lead anda pra "Proposta enviada"
+     (se confirmado) e o valor do funil vira o total da proposta. */
+  function handleProposalSent(proposal, { moveStage }) {
+    if (!proposal.leadId) return
+    const lead = leads.find(item => item.id === proposal.leadId)
+    if (!lead) return
+    let next = { ...lead, value: proposalTotal(proposal) }
+    if (moveStage) next = applyStageChange(next, 'Proposta enviada')
+    applyLeads(leads.map(item => (item.id === lead.id ? next : item)))
+  }
+
+  /* Proposta aprovada -> virar cliente + fechar o lead (sem duplicar
+     cliente que já existe). Retorna { clientId, created }. */
+  function convertLeadFromProposal(lead) {
+    const existing = findClientForLead(clients, lead)
+    let clientId = existing?.id
+    if (!existing) {
+      const client = clientFromLead(lead)
+      clientId = client.id
+      applyClients([...clients, client])
+    }
+    const closed = applyStageChange({ ...lead, convertedClientId: clientId }, 'Fechado')
+    applyLeads(leads.map(item => (item.id === lead.id ? closed : item)))
+    return { clientId, created: !existing }
+  }
+
   /* Portal de aprovação (v14): abre o modal de gerar link. Sem post
      explícito (editor/lista), procura o post vinculado mais recente
      ao projeto para a resposta movimentar o quadro. */
@@ -458,7 +521,7 @@ function AppShell({ session, onSignOut }) {
   // couber no armazenamento, restaura os valores anteriores e avisa — nada
   // fica pela metade. nextLeads === null significa "backup antigo, sem o
   // campo leads": os leads atuais são preservados, nunca apagados.
-  function importData(nextClients, nextProjects, nextLeads, nextPosts, nextNotes, nextTemplates, nextApprovals) {
+  function importData(nextClients, nextProjects, nextLeads, nextPosts, nextNotes, nextTemplates, nextApprovals, nextProposals) {
     const previousClients = localStorage.getItem(CLIENTS_KEY)
     const previousProjects = localStorage.getItem(PROJECTS_KEY)
     const previousLeads = localStorage.getItem(LEADS_KEY)
@@ -466,6 +529,7 @@ function AppShell({ session, onSignOut }) {
     const previousNotes = localStorage.getItem(NOTES_KEY)
     const previousTemplates = localStorage.getItem(TEMPLATES_KEY)
     const previousApprovals = localStorage.getItem(APPROVALS_KEY)
+    const previousProposals = localStorage.getItem(PROPOSALS_KEY)
     try {
       localStorage.setItem(CLIENTS_KEY, JSON.stringify(nextClients))
       localStorage.setItem(PROJECTS_KEY, JSON.stringify(nextProjects))
@@ -484,6 +548,9 @@ function AppShell({ session, onSignOut }) {
       if (nextApprovals !== null) {
         localStorage.setItem(APPROVALS_KEY, JSON.stringify(nextApprovals))
       }
+      if (nextProposals !== null && nextProposals !== undefined) {
+        localStorage.setItem(PROPOSALS_KEY, JSON.stringify(nextProposals))
+      }
     } catch {
       try {
         if (previousClients === null) localStorage.removeItem(CLIENTS_KEY)
@@ -500,6 +567,8 @@ function AppShell({ session, onSignOut }) {
         else localStorage.setItem(TEMPLATES_KEY, previousTemplates)
         if (previousApprovals === null) localStorage.removeItem(APPROVALS_KEY)
         else localStorage.setItem(APPROVALS_KEY, previousApprovals)
+        if (previousProposals === null) localStorage.removeItem(PROPOSALS_KEY)
+        else localStorage.setItem(PROPOSALS_KEY, previousProposals)
       } catch {
         // Se nem restaurar couber, o aviso de armazenamento aparece.
         setStorageError(true)
@@ -513,6 +582,7 @@ function AppShell({ session, onSignOut }) {
     if (nextNotes !== null) setNotes(nextNotes)
     if (nextTemplates !== null) setTemplates(nextTemplates)
     if (nextApprovals !== null) setApprovals(nextApprovals)
+    if (nextProposals !== null && nextProposals !== undefined) setProposals(nextProposals)
     setStorageError(false)
     scheduleSync()
     return true
@@ -527,6 +597,7 @@ function AppShell({ session, onSignOut }) {
       localStorage.removeItem(NOTES_KEY)
       localStorage.removeItem(TEMPLATES_KEY)
       localStorage.removeItem(APPROVALS_KEY)
+      localStorage.removeItem(PROPOSALS_KEY)
     } catch {
       // Sem acesso ao armazenamento, ao menos limpa a tela.
     }
@@ -537,6 +608,7 @@ function AppShell({ session, onSignOut }) {
     setNotes([])
     setTemplates([])
     setApprovals([])
+    setProposals([])
     setEditingId(null)
     setStorageError(false)
     scheduleSync()
@@ -706,6 +778,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
     } else if (item.type === 'client') setActive('Clientes')
     else if (item.type === 'template') setActive('Biblioteca de templates')
     else if (item.type === 'lead') setActive('Leads')
+    else if (item.type === 'proposal') setActive('Propostas')
   }
 
   function selectPage(item) {
@@ -735,6 +808,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
   const completed = projects.filter(p => p.status === 'Concluído').length
   const inProgress = projects.filter(p => p.status === 'Em edição').length
   const unseenApprovalCount = unseenResponses(approvals).length
+  const proposalStats = proposalMetrics(proposals)
   const sortedProjects = [...projects].sort(
     (a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0),
   )
@@ -1187,6 +1261,90 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           )}
         </motion.section>
 
+        <motion.section className="crm-section" variants={riseItem}>
+          <div className="section-header">
+            <div>
+              <div className="eyebrow">COMERCIAL · PROPOSTAS</div>
+              <h2>Propostas</h2>
+            </div>
+            <button className="text-button" onClick={() => setActive('Propostas')}>
+              Abrir Propostas <span className="btn-arrow">↗</span>
+            </button>
+          </div>
+          <div className="stats-grid crm-stats">
+            <button
+              type="button"
+              className="stat-card spotlight stat-card-button"
+              onMouseMove={spotlightMove}
+              onClick={() => setActive('Propostas')}
+            >
+              <div className="stat-label">EM NEGOCIAÇÃO <span>R$</span></div>
+              <div className="stat-number stat-number-money">
+                {formatMoney(proposalStats.negotiatingTotal)}
+              </div>
+              <div className="stat-foot">
+                {proposalStats.negotiatingCount} proposta(s) enviada(s)
+                {proposalStats.expiringSoonCount > 0
+                  ? ` · ${proposalStats.expiringSoonCount} expirando em até 7 dias`
+                  : ''}
+              </div>
+            </button>
+            <button
+              type="button"
+              className="stat-card spotlight stat-card-button"
+              onMouseMove={spotlightMove}
+              onClick={() => setActive('Propostas')}
+            >
+              <div className="stat-label">APROVADAS NO MÊS <span>✓</span></div>
+              <div className="stat-number stat-number-money">
+                {formatMoney(proposalStats.approvedThisMonth.total)}
+              </div>
+              <div className="stat-foot">
+                {proposalStats.approvedThisMonth.count} proposta(s) aprovada(s) no mês
+              </div>
+            </button>
+            <button
+              type="button"
+              className="stat-card spotlight stat-card-button"
+              onMouseMove={spotlightMove}
+              onClick={() => setActive('Propostas')}
+            >
+              <div className="stat-label">RASCUNHOS <span>✎</span></div>
+              <div className="stat-number">
+                <CountUp value={proposalStats.draftCount} />
+              </div>
+              <div className="stat-foot">Começadas e ainda não enviadas</div>
+            </button>
+          </div>
+          {proposals.length > 0 ? (
+            <div className="followup-list">
+              {sortProposals(proposals).slice(0, 4).map(proposal => (
+                <button
+                  key={proposal.id}
+                  type="button"
+                  className="followup-row"
+                  onClick={() => setActive('Propostas')}
+                >
+                  <span className="followup-name">
+                    <strong>{proposal.title || 'Proposta sem título'}</strong>
+                    <small>
+                      {proposal.clientName}
+                      {proposal.company ? ` · ${proposal.company}` : ''} ·{' '}
+                      {formatMoney(proposalTotal(proposal))}
+                    </small>
+                  </span>
+                  <ProposalStatusChip proposal={proposal} />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="followup-empty">
+              Nenhuma proposta ainda. Cria direto do card de um lead em Leads (botão "Criar
+              proposta") ou avulsa em Propostas — sai PDF na identidade MB e texto pro WhatsApp.
+            </div>
+          )}
+        </motion.section>
+
         <motion.section className="projects-section" variants={riseItem}>
           <div className="section-header">
             <div>
@@ -1309,7 +1467,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           <div className="plan-card">
             <div className="plan-title">Workspace na nuvem</div>
             <div className="plan-description">
-              Clientes, projetos, leads, posts, notas, templates e aprovações sincronizam com sua conta. Backup em Configurações continua valendo como cópia extra.
+              Clientes, projetos, leads, posts, notas, templates, aprovações e propostas sincronizam com sua conta. Backup em Configurações continua valendo como cópia extra.
             </div>
           </div>
           <div className="sync-status" role="status">
@@ -1455,6 +1613,20 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             onChangeLeads={applyLeads}
             onAddClient={client => applyClients([...clients, client])}
             onGoClients={() => setActive('Clientes')}
+            onCreateProposal={createProposalFromLead}
+            focusItem={focusItem}
+          />
+        ) : active === 'Propostas' ? (
+          <Proposals
+            proposals={proposals}
+            leads={leads}
+            clients={clients}
+            onChangeProposals={applyProposals}
+            onProposalSent={handleProposalSent}
+            onConvertLead={convertLeadFromProposal}
+            onGoClients={() => setActive('Clientes')}
+            seed={proposalSeed}
+            onConsumeSeed={() => setProposalSeed(null)}
             focusItem={focusItem}
           />
         ) : active === 'Configurações' ? (
@@ -1466,6 +1638,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             notes={notes}
             templates={templates}
             approvals={approvals}
+            proposals={proposals}
             profile={profile}
             email={session.user.email}
             onSaveProfile={saveProfile}
@@ -1531,7 +1704,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                 <span className="mobile-nav-icon">⌕</span>
                 <span>Buscar</span>
               </button>
-              {['Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações'].map(
+              {['Propostas', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações'].map(
                 item => (
                   <button
                     key={item}
@@ -1564,7 +1737,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           { page: 'Leads', label: 'Leads' },
           { page: 'Mais', label: 'Mais' },
         ].map(item => {
-          const morePages = ['Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações']
+          const morePages = ['Propostas', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações']
           const isActive =
             item.page === 'Mais'
               ? morePages.includes(active) && !editingProject
@@ -1627,7 +1800,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
       </AnimatePresence>
       <GlobalSearch
         open={searchOpen}
-        data={{ clients, leads, posts, notes, projects, templates }}
+        data={{ clients, leads, posts, notes, projects, templates, proposals }}
         onClose={() => setSearchOpen(false)}
         onNavigate={navigateFromSearch}
       />

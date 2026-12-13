@@ -1285,3 +1285,16 @@ a:focus-visible {
     flex-wrap: wrap;
   }
 }
+
+/* v15: cards de métrica clicáveis (Propostas no dashboard) */
+.stat-card-button {
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  width: 100%;
+  min-height: 44px;
+}
+.stat-card-button:hover {
+  border-color: var(--lima);
+}
