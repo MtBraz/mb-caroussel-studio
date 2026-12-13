@@ -5,8 +5,11 @@ import { riseItem, spotlightMove, staggerContainer, useFeedback } from './anim'
 
 const CLIENTS_KEY = 'mb-carousel-clients'
 const PROJECTS_KEY = 'mb-carousel-projects'
+const LEADS_KEY = 'mb-carousel-leads'
 const BACKUP_APP = 'mb-carousel-studio'
-const BACKUP_VERSION = 1
+// v2 (v6 do Studio) inclui leads. Backups v1, sem o campo leads, continuam
+// válidos: importar um deles NUNCA apaga os leads atuais.
+const BACKUP_VERSION = 2
 // O localStorage costuma caber ~5 MB por origem.
 const STORAGE_LIMIT_BYTES = 5 * 1024 * 1024
 
@@ -28,7 +31,7 @@ function formatBytes(bytes) {
 function storageUsage() {
   let chars = 0
   try {
-    for (const key of [CLIENTS_KEY, PROJECTS_KEY]) {
+    for (const key of [CLIENTS_KEY, PROJECTS_KEY, LEADS_KEY]) {
       chars += key.length + (localStorage.getItem(key)?.length || 0)
     }
   } catch {
@@ -52,6 +55,9 @@ function validateBackup(data) {
   if (!data.clients.every(validItem) || !data.projects.every(validItem)) {
     return 'Backup inválido: há clientes ou projetos sem identificação.'
   }
+  if (data.leads !== undefined && (!Array.isArray(data.leads) || !data.leads.every(validItem))) {
+    return 'Backup inválido: a lista de leads está quebrada.'
+  }
   return ''
 }
 
@@ -65,7 +71,7 @@ function mergeById(current, imported) {
   return merged
 }
 
-function Settings({ clients, projects, onImportData, onClearData }) {
+function Settings({ clients, projects, leads, onImportData, onClearData }) {
   const { toast } = useFeedback()
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -89,6 +95,7 @@ function Settings({ clients, projects, onImportData, onClearData }) {
       exportedAt: new Date().toISOString(),
       clients: readArray(CLIENTS_KEY),
       projects: readArray(PROJECTS_KEY),
+      leads: readArray(LEADS_KEY),
     }
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
@@ -103,7 +110,7 @@ function Settings({ clients, projects, onImportData, onClearData }) {
     setError('')
     setMessage('')
     toast(
-      `Backup exportado: ${backup.clients.length} cliente(s) e ${backup.projects.length} projeto(s). Guarde num lugar seguro.`,
+      `Backup exportado: ${backup.clients.length} cliente(s), ${backup.projects.length} projeto(s) e ${backup.leads.length} lead(s). Guarde num lugar seguro.`,
     )
   }
 
@@ -131,7 +138,9 @@ function Settings({ clients, projects, onImportData, onClearData }) {
     if (!pending) return
     if (importMode === 'replace') {
       const ok = window.confirm(
-        'Substituir TUDO pelos dados do backup? Os clientes e projetos atuais deste navegador serão apagados. Essa ação não tem volta.',
+        Array.isArray(pending.leads)
+          ? 'Substituir TUDO pelos dados do backup? Os clientes, projetos e leads atuais deste navegador serão apagados. Essa ação não tem volta.'
+          : 'Substituir clientes e projetos pelos dados do backup? Esse backup é antigo e não tem leads — seus leads atuais serão PRESERVADOS. Essa ação não tem volta.',
       )
       if (!ok) return
     }
@@ -139,7 +148,14 @@ function Settings({ clients, projects, onImportData, onClearData }) {
       importMode === 'replace' ? pending.clients : mergeById(clients, pending.clients)
     const nextProjects =
       importMode === 'replace' ? pending.projects : mergeById(projects, pending.projects)
-    const saved = onImportData(nextClients, nextProjects)
+    // Backup antigo (sem campo leads): null = preservar os leads atuais,
+    // nos dois modos. Backup da v6 traz a lista (mesmo vazia) e vale ela.
+    const nextLeads = !Array.isArray(pending.leads)
+      ? null
+      : importMode === 'replace'
+        ? pending.leads
+        : mergeById(leads, pending.leads)
+    const saved = onImportData(nextClients, nextProjects, nextLeads)
     if (!saved) {
       setError(
         'O backup não coube no armazenamento deste navegador e nada foi alterado. ' +
@@ -150,16 +166,20 @@ function Settings({ clients, projects, onImportData, onClearData }) {
     setPending(null)
     setError('')
     setMessage('')
+    const leadsLabel =
+      nextLeads === null
+        ? `${leads.length} lead(s) preservado(s) (backup antigo, sem leads)`
+        : `${nextLeads.length} lead(s)`
     toast(
       importMode === 'replace'
-        ? `Backup restaurado: ${nextClients.length} cliente(s) e ${nextProjects.length} projeto(s).`
-        : `Backup mesclado: ${nextClients.length} cliente(s) e ${nextProjects.length} projeto(s) neste navegador.`,
+        ? `Backup restaurado: ${nextClients.length} cliente(s), ${nextProjects.length} projeto(s) e ${leadsLabel}.`
+        : `Backup mesclado: ${nextClients.length} cliente(s), ${nextProjects.length} projeto(s) e ${leadsLabel} neste navegador.`,
     )
   }
 
   function clearAllData() {
     const first = window.confirm(
-      'Apagar TODOS os clientes e projetos salvos neste navegador? Exporte um backup antes se quiser guardar.',
+      'Apagar TODOS os clientes, projetos e leads salvos neste navegador? Exporte um backup antes se quiser guardar.',
     )
     if (!first) return
     const typed = window.prompt('Para confirmar, digite APAGAR:')
@@ -190,7 +210,7 @@ function Settings({ clients, projects, onImportData, onClearData }) {
       </motion.section>
 
       <motion.div className="settings-warning" variants={riseItem}>
-        <strong>Onde seus dados moram:</strong> clientes, projetos e imagens ficam só no
+        <strong>Onde seus dados moram:</strong> clientes, projetos, leads e imagens ficam só no
         navegador deste aparelho (localStorage). Mesmo com o site publicado, ninguém que
         abrir o link vê os seus dados — e eles não sincronizam entre aparelhos. O backup
         abaixo é a forma de guardar e levar tudo para outro navegador.
@@ -249,6 +269,10 @@ function Settings({ clients, projects, onImportData, onClearData }) {
               <strong>{projects.length}</strong>
             </li>
             <li>
+              <span>Leads</span>
+              <strong>{leads.length}</strong>
+            </li>
+            <li>
               <span>Slides</span>
               <strong>{slideCount}</strong>
             </li>
@@ -262,7 +286,7 @@ function Settings({ clients, projects, onImportData, onClearData }) {
         <motion.div className="settings-card spotlight" variants={riseItem} onMouseMove={spotlightMove}>
           <div className="panel-title">BACKUP</div>
           <p className="settings-note">
-            Baixa um arquivo JSON com clientes, projetos e imagens. Guarde no Drive, no
+            Baixa um arquivo JSON com clientes, projetos, leads e imagens. Guarde no Drive, no
             e-mail ou num pen drive — é a sua cópia de segurança.
           </p>
           <motion.button
@@ -304,8 +328,15 @@ function Settings({ clients, projects, onImportData, onClearData }) {
                 transition={{ type: 'spring', stiffness: 340, damping: 30 }}
               >
               <p>
-                Backup válido: <strong>{pending.clients.length} cliente(s)</strong> e{' '}
+                Backup válido: <strong>{pending.clients.length} cliente(s)</strong>,{' '}
                 <strong>{pending.projects.length} projeto(s)</strong>
+                {Array.isArray(pending.leads) ? (
+                  <>
+                    {' '}e <strong>{pending.leads.length} lead(s)</strong>
+                  </>
+                ) : (
+                  <> — backup antigo, sem leads: seus leads atuais serão preservados</>
+                )}
                 {pending.exportedAt
                   ? `, exportado em ${new Date(pending.exportedAt).toLocaleString('pt-BR')}`
                   : ''}
@@ -322,8 +353,8 @@ function Settings({ clients, projects, onImportData, onClearData }) {
                   <span>
                     <strong>Mesclar</strong>
                     <small>
-                      Junta com os dados atuais. Se o mesmo cliente/projeto existir nos
-                      dois, vale a versão do backup.
+                      Junta com os dados atuais. Se o mesmo cliente/projeto/lead existir
+                      nos dois, vale a versão do backup.
                     </small>
                   </span>
                 </label>
@@ -361,7 +392,7 @@ function Settings({ clients, projects, onImportData, onClearData }) {
         <motion.div className="settings-card danger" variants={riseItem}>
           <div className="panel-title">ZONA DE PERIGO</div>
           <p className="settings-note">
-            Apaga clientes e projetos deste navegador. Não afeta o código no GitHub nem
+            Apaga clientes, projetos e leads deste navegador. Não afeta o código no GitHub nem
             backups que você já exportou.
           </p>
           <motion.button
