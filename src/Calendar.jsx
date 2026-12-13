@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import './Calendar.css'
 import { riseItem, staggerContainer, useFeedback } from './anim'
+import PostModal from './PostModal'
 import {
-  POST_FORMATS,
   POST_STATUSES,
   addDays,
+  emptyPostForm,
   formatDayLabel,
   monthGrid,
   parseKey,
@@ -17,21 +18,8 @@ import {
 const WEEKDAYS = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM']
 const FALLBACK_COLOR = '#D8FF3E'
 
-function emptyForm(dateKey) {
-  return {
-    id: null,
-    title: '',
-    clientId: '',
-    date: dateKey,
-    time: '19:00',
-    format: 'Carrossel',
-    status: 'Ideia',
-    cta: '',
-    notes: '',
-  }
-}
 
-function Calendar({ posts, clients, onChangePosts }) {
+function Calendar({ posts, clients, projects, onChangePosts, onOpenCarousel }) {
   const { toast } = useFeedback()
   const todayKey = toKey(new Date())
   const [view, setView] = useState('mes')
@@ -92,12 +80,12 @@ function Calendar({ posts, clients, onChangePosts }) {
 
   function openCreate(dateKey) {
     setSelectedKey(dateKey)
-    setForm(emptyForm(dateKey))
+    setForm(emptyPostForm(dateKey))
   }
 
   function openEdit(post) {
     setSelectedKey(post.date)
-    setForm({ ...emptyForm(post.date), ...post })
+    setForm({ ...emptyPostForm(post.date, post.status), ...post, checklist: post.checklist || [] })
   }
 
   function handleDayClick(dateKey) {
@@ -107,28 +95,36 @@ function Calendar({ posts, clients, onChangePosts }) {
     if (window.innerWidth > 820) openCreate(dateKey)
   }
 
-  function savePost(event) {
-    event.preventDefault()
+  function buildSavedPost() {
     const title = form.title.trim()
-    if (!title) return
     const now = new Date().toISOString()
     if (form.id) {
-      onChangePosts(
-        posts.map(post =>
-          post.id === form.id ? { ...post, ...form, title, updatedAt: now } : post,
-        ),
-      )
-      toast('Post atualizado no calendário.')
-    } else {
-      onChangePosts([
-        ...posts,
-        { ...form, id: crypto.randomUUID(), title, createdAt: now, updatedAt: now },
-      ])
-      toast('Post agendado no calendário.')
+      const saved = { ...form, title, updatedAt: now }
+      return {
+        saved,
+        nextPosts: posts.map(post => (post.id === form.id ? { ...post, ...saved } : post)),
+      }
     }
+    const saved = { ...form, id: crypto.randomUUID(), title, createdAt: now, updatedAt: now }
+    return { saved, nextPosts: [...posts, saved] }
+  }
+
+  function savePost(event) {
+    event.preventDefault()
+    if (!form.title.trim()) return
+    const { nextPosts } = buildSavedPost()
+    onChangePosts(nextPosts)
+    toast(form.id ? 'Post atualizado no calendário.' : 'Post agendado no calendário.')
     setSelectedKey(form.date)
     setCursor(parseKey(form.date))
     setForm(null)
+  }
+
+  function openCarouselFromModal() {
+    if (!form?.id || !form.title.trim()) return
+    const { saved, nextPosts } = buildSavedPost()
+    setForm(null)
+    onOpenCarousel(saved, nextPosts)
   }
 
   function deletePost() {
@@ -395,134 +391,16 @@ function Calendar({ posts, clients, onChangePosts }) {
 
       <AnimatePresence>
         {form && (
-          <motion.div
-            className="cal-modal-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setForm(null)}
-          >
-            <motion.form
-              className="cal-modal"
-              initial={{ opacity: 0, y: 24, scale: 0.99 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 16, scale: 0.99 }}
-              transition={{ type: 'spring', stiffness: 340, damping: 30 }}
-              onClick={event => event.stopPropagation()}
-              onSubmit={savePost}
-            >
-              <div className="eyebrow">{form.id ? 'EDITAR POST' : 'NOVO POST'}</div>
-              <h2>{form.id ? 'Editar post.' : 'Agendar post.'}</h2>
-
-              <label className="cal-field">
-                <span>Título</span>
-                <input
-                  autoFocus
-                  required
-                  value={form.title}
-                  onChange={event => setForm({ ...form, title: event.target.value })}
-                  placeholder="Ex.: 6 sinais de post no piloto automático"
-                />
-              </label>
-
-              <div className="cal-field-row">
-                <label className="cal-field">
-                  <span>Cliente</span>
-                  <select
-                    value={form.clientId || ''}
-                    onChange={event => setForm({ ...form, clientId: event.target.value })}
-                  >
-                    <option value="">Sem cliente</option>
-                    {clients.map(client => (
-                      <option key={client.id} value={client.id}>
-                        {client.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="cal-field">
-                  <span>Formato</span>
-                  <select
-                    value={form.format}
-                    onChange={event => setForm({ ...form, format: event.target.value })}
-                  >
-                    {POST_FORMATS.map(format => (
-                      <option key={format} value={format}>
-                        {format}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-
-              <div className="cal-field-row">
-                <label className="cal-field">
-                  <span>Data</span>
-                  <input
-                    type="date"
-                    required
-                    value={form.date}
-                    onChange={event => setForm({ ...form, date: event.target.value })}
-                  />
-                </label>
-                <label className="cal-field">
-                  <span>Hora</span>
-                  <input
-                    type="time"
-                    value={form.time || ''}
-                    onChange={event => setForm({ ...form, time: event.target.value })}
-                  />
-                </label>
-                <label className="cal-field">
-                  <span>Status</span>
-                  <select
-                    value={form.status}
-                    onChange={event => setForm({ ...form, status: event.target.value })}
-                  >
-                    {POST_STATUSES.map(status => (
-                      <option key={status} value={status}>
-                        {status}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-
-              <label className="cal-field">
-                <span>Palavra-chave CTA</span>
-                <input
-                  value={form.cta || ''}
-                  onChange={event => setForm({ ...form, cta: event.target.value })}
-                  placeholder="Ex.: SINAIS"
-                />
-              </label>
-
-              <label className="cal-field">
-                <span>Observação</span>
-                <textarea
-                  rows={3}
-                  value={form.notes || ''}
-                  onChange={event => setForm({ ...form, notes: event.target.value })}
-                  placeholder="Gancho, referência, material do direct…"
-                />
-              </label>
-
-              <div className="cal-modal-actions">
-                {form.id && (
-                  <button type="button" className="ghost-button danger" onClick={deletePost}>
-                    Excluir
-                  </button>
-                )}
-                <span className="cal-modal-spacer" />
-                <button type="button" className="ghost-button" onClick={() => setForm(null)}>
-                  Cancelar
-                </button>
-                <motion.button type="submit" className="primary-button" whileTap={{ scale: 0.98 }}>
-                  {form.id ? 'Salvar post' : 'Agendar post'}
-                </motion.button>
-              </div>
-            </motion.form>
-          </motion.div>
+          <PostModal
+            form={form}
+            setForm={setForm}
+            clients={clients}
+            projects={projects}
+            onSave={savePost}
+            onDelete={deletePost}
+            onClose={() => setForm(null)}
+            onOpenCarousel={openCarouselFromModal}
+          />
         )}
       </AnimatePresence>
     </motion.div>

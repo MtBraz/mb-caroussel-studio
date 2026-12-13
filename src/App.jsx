@@ -7,7 +7,8 @@ import Clients from './Clients'
 import Editor from './Editor'
 import Leads from './Leads'
 import Calendar from './Calendar'
-import { POSTS_KEY, formatDayLabel, readPosts, upcomingPosts } from './posts'
+import Production from './Production'
+import { POSTS_KEY, POST_STATUSES, formatDayLabel, productionCounts, readPosts, upcomingPosts } from './posts'
 import Settings from './Settings'
 import Login, { ConfigMissing } from './Login'
 import { getSupabase, isConfigured, isEmptyData, pullAll, pushDiff, translateAuthError } from './cloud.js'
@@ -26,7 +27,7 @@ const CLIENTS_KEY = 'mb-carousel-clients'
 const PROJECTS_KEY = 'mb-carousel-projects'
 
 const navigation = [
-  { label: 'Workspace', items: ['Dashboard', 'Meus carrosséis', 'Calendário', 'Clientes', 'Leads'] },
+  { label: 'Workspace', items: ['Dashboard', 'Meus carrosséis', 'Calendário', 'Produção', 'Clientes', 'Leads'] },
   { label: 'Criação', items: ['Novo carrossel', 'Biblioteca de templates', 'Identidade visual'] },
   { label: 'Sistema', items: ['Configurações'] },
 ]
@@ -35,6 +36,7 @@ const icons = {
   Dashboard: '◫',
   'Meus carrosséis': '▤',
   Calendário: '▦',
+  Produção: '▥',
   Clientes: '♙',
   Leads: '◎',
   'Novo carrossel': '+',
@@ -106,6 +108,7 @@ function AppShell({ session, onSignOut }) {
   const [leads, setLeads] = useState(() => readLeads())
   const [posts, setPosts] = useState(() => readPosts())
   const [editingId, setEditingId] = useState(null)
+  const [moreOpen, setMoreOpen] = useState(false)
   const [storageError, setStorageError] = useState(false)
   // carregando | salvo | salvando | erro
   const [syncStatus, setSyncStatus] = useState('carregando')
@@ -379,6 +382,47 @@ function AppShell({ session, onSignOut }) {
     toast('Carrossel criado — bora montar.')
   }
 
+  /* Ligação post <-> carrossel (v10): se o post já tem projeto válido,
+     abre ele; senão cria um projeto novo com título/cliente do post e
+     vincula o projectId. nextPosts já vem com as edições do modal, para
+     o vínculo nunca sobrescrever o que foi editado. */
+  function openCarouselForPost(post, nextPosts) {
+    const existing = projects.find(project => project.id === post.projectId)
+    if (existing) {
+      applyPosts(nextPosts)
+      setEditingId(existing.id)
+      return
+    }
+    const now = new Date().toISOString()
+    const slides = defaultSlides()
+    slides[0] = { ...slides[0], title: post.title || slides[0].title }
+    if (post.cta) {
+      slides[2] = {
+        ...slides[2],
+        title: `Comenta ${post.cta}`,
+        body: `Comenta ${post.cta} que eu te mando o material no direct.`,
+      }
+    }
+    const project = {
+      id: crypto.randomUUID(),
+      title: post.title || 'Novo carrossel',
+      clientId: post.clientId || '',
+      status: 'Rascunho',
+      caption: '',
+      slides,
+      createdAt: now,
+      updatedAt: now,
+    }
+    applyProjects([project, ...projects])
+    applyPosts(
+      nextPosts.map(item =>
+        item.id === post.id ? { ...item, projectId: project.id, updatedAt: now } : item,
+      ),
+    )
+    setEditingId(project.id)
+    toast('Carrossel criado e vinculado ao post — bora montar.')
+  }
+
   function updateProject(updated) {
 applyProjects(projects.map(project => (project.id === updated.id ? updated : project)))
   }
@@ -411,6 +455,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
     .toUpperCase()
 
   const crm = leadMetrics(leads)
+  const production = productionCounts(posts)
   const dueToday = dueLeads(leads)
   const completed = projects.filter(p => p.status === 'Concluído').length
   const inProgress = projects.filter(p => p.status === 'Em edição').length
@@ -719,6 +764,40 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           )}
         </motion.section>
 
+        <motion.section className="crm-section" variants={riseItem}>
+          <div className="section-header">
+            <div>
+              <div className="eyebrow">PRODUÇÃO · QUADRO</div>
+              <h2>Produção</h2>
+            </div>
+            <button className="text-button" onClick={() => setActive('Produção')}>
+              Abrir Quadro <span className="btn-arrow">↗</span>
+            </button>
+          </div>
+          <div className="prod-summary">
+            {POST_STATUSES.map(status => (
+              <button
+                key={status}
+                type="button"
+                className="prod-summary-card"
+                onClick={() => setActive('Produção')}
+              >
+                <span>{status}</span>
+                <strong>{production.counts[status]}</strong>
+              </button>
+            ))}
+          </div>
+          {production.overdue > 0 && (
+            <button
+              type="button"
+              className="prod-overdue-alert"
+              onClick={() => setActive('Produção')}
+            >
+              ⚠ {production.overdue} post(s) atrasado(s) — abre o quadro e destrava.
+            </button>
+          )}
+        </motion.section>
+
         <motion.section className="projects-section" variants={riseItem}>
           <div className="section-header">
             <div>
@@ -845,6 +924,14 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                     )}
                     <span className="nav-icon">{icons[item]}</span>
                     <span className="nav-label">{item}</span>
+                    {item === 'Produção' && production.overdue > 0 && (
+                      <span
+                        className="nav-badge"
+                        aria-label={`${production.overdue} post(s) atrasado(s)`}
+                      >
+                        {production.overdue}
+                      </span>
+                    )}
                     {item === 'Leads' && crm.dueToday > 0 && (
                       <span
                         className="nav-badge"
@@ -941,7 +1028,21 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             }}
           />
         ) : active === 'Calendário' ? (
-          <Calendar posts={posts} clients={clients} onChangePosts={applyPosts} />
+          <Calendar
+            posts={posts}
+            clients={clients}
+            projects={projects}
+            onChangePosts={applyPosts}
+            onOpenCarousel={openCarouselForPost}
+          />
+        ) : active === 'Produção' ? (
+          <Production
+            posts={posts}
+            clients={clients}
+            projects={projects}
+            onChangePosts={applyPosts}
+            onOpenCarousel={openCarouselForPost}
+          />
         ) : active === 'Clientes' ? (
           <Clients clients={clients} onChangeClients={applyClients} />
         ) : active === 'Leads' ? (
@@ -976,17 +1077,61 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           </motion.div>
         </AnimatePresence>
       </main>
+      {/* Barra inferior (7 itens): Produção entra, e Meus carrosséis +
+          Configurações + placeholders vão para a folha "Mais". */}
+      <AnimatePresence>
+        {moreOpen && (
+          <motion.div
+            className="mobile-more-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setMoreOpen(false)}
+          >
+            <motion.div
+              className="mobile-more-sheet"
+              initial={{ y: 40, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 40, opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 340, damping: 32 }}
+              onClick={event => event.stopPropagation()}
+            >
+              <div className="eyebrow">MAIS</div>
+              {['Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações'].map(
+                item => (
+                  <button
+                    key={item}
+                    type="button"
+                    className={`mobile-more-item ${active === item && !editingProject ? 'active' : ''}`}
+                    onClick={() => {
+                      setMoreOpen(false)
+                      selectPage(item)
+                    }}
+                  >
+                    <span className="mobile-nav-icon">{icons[item]}</span>
+                    <span>{item}</span>
+                  </button>
+                ),
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <nav className="mobile-nav" aria-label="Navegação principal">
         {[
           { page: 'Dashboard', label: 'Início' },
-          { page: 'Meus carrosséis', label: 'Carrosséis' },
           { page: 'Calendário', label: 'Agenda' },
+          { page: 'Produção', label: 'Quadro' },
           { page: null, label: 'Novo' },
           { page: 'Clientes', label: 'Clientes' },
           { page: 'Leads', label: 'Leads' },
-          { page: 'Configurações', label: 'Config' },
+          { page: 'Mais', label: 'Mais' },
         ].map(item => {
-          const isActive = item.page && active === item.page && !editingProject
+          const morePages = ['Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações']
+          const isActive =
+            item.page === 'Mais'
+              ? morePages.includes(active) && !editingProject
+              : item.page && active === item.page && !editingProject
           return (
             <button
               key={item.label}
@@ -994,13 +1139,29 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
               className={`mobile-nav-item ${isActive ? 'active' : ''} ${item.page ? '' : 'mobile-nav-new'}`}
               aria-current={isActive ? 'page' : undefined}
               aria-label={item.page ? item.page : 'Novo carrossel'}
-              onClick={() => (item.page ? selectPage(item.page) : createProject())}
+              onClick={() =>
+                item.page === 'Mais'
+                  ? setMoreOpen(true)
+                  : item.page
+                    ? selectPage(item.page)
+                    : createProject()
+              }
             >
-              <span className="mobile-nav-icon">{item.page ? icons[item.page] : '+'}</span>
+              <span className="mobile-nav-icon">
+                {item.page === 'Mais' ? '•••' : item.page ? icons[item.page] : '+'}
+              </span>
               <span>{item.label}</span>
               {item.page === 'Leads' && crm.dueToday > 0 && (
                 <span className="mobile-nav-badge" aria-label={`${crm.dueToday} follow-up(s) para hoje`}>
                   {crm.dueToday}
+                </span>
+              )}
+              {item.page === 'Produção' && production.overdue > 0 && (
+                <span
+                  className="mobile-nav-badge"
+                  aria-label={`${production.overdue} post(s) atrasado(s)`}
+                >
+                  {production.overdue}
                 </span>
               )}
             </button>

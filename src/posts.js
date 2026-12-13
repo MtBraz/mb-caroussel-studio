@@ -1,7 +1,10 @@
-/* Calendário de conteúdo — constantes e datas compartilhadas.
+/* Calendário + quadro de produção — constantes e datas compartilhadas.
    Formato do post: id, title, clientId, date (AAAA-MM-DD), time (HH:MM),
-   format, status, cta, notes, createdAt, updatedAt.
-   Os status são os mesmos estágios do futuro quadro de produção (v10). */
+   format, status, cta, notes, createdAt, updatedAt e, desde a v10,
+   checklist [{id, text, done}], cover (data URL JPEG comprimida ou null)
+   e projectId (carrossel vinculado ou ''). Campos novos são opcionais:
+   posts antigos sem eles funcionam normalmente. Calendário e quadro leem
+   e escrevem a MESMA coleção — mudou num, reflete no outro. */
 
 export const POSTS_KEY = 'mb-carousel-posts'
 export const POST_FORMATS = ['Carrossel', 'Reel', 'Stories', 'Post único']
@@ -74,4 +77,51 @@ export function formatDayLabel(key) {
     day: '2-digit',
     month: 'short',
   })
+}
+
+export const CHECKLIST_SUGGESTIONS = ['Roteiro', 'Capa', 'Legenda', 'Revisão']
+
+export function postChecklist(post) {
+  return Array.isArray(post?.checklist) ? post.checklist : []
+}
+
+export function checklistProgress(post) {
+  const items = postChecklist(post)
+  return { done: items.filter(item => item.done).length, total: items.length }
+}
+
+/* Vencido = data passada e ainda não postado. */
+export function isOverduePost(post, todayKey = toKey(new Date())) {
+  return post.status !== 'Postado' && post.date < todayKey
+}
+
+export function isTodayPost(post, todayKey = toKey(new Date())) {
+  return post.status !== 'Postado' && post.date === todayKey
+}
+
+export function productionCounts(posts) {
+  const counts = Object.fromEntries(POST_STATUSES.map(status => [status, 0]))
+  let overdue = 0
+  for (const post of posts) {
+    if (post.status in counts) counts[post.status] += 1
+    if (isOverduePost(post)) overdue += 1
+  }
+  return { counts, overdue }
+}
+
+export function emptyPostForm(dateKey, status = 'Ideia') {
+  return {
+    id: null,
+    title: '',
+    clientId: '',
+    date: dateKey,
+    time: '19:00',
+    format: 'Carrossel',
+    status,
+    cta: '',
+    notes: '',
+    checklist: [],
+    cover: null,
+    projectId: '',
+  }
 }
