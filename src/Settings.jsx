@@ -71,13 +71,64 @@ function mergeById(current, imported) {
   return merged
 }
 
-function Settings({ clients, projects, leads, onImportData, onClearData }) {
+
+/* Foto de perfil: recorte quadrado central + compressão para caber no
+   user_metadata do Supabase Auth (data URL JPEG pequena, ~256px). */
+const AVATAR_MAX_CHARS = 60000
+
+async function processAvatarFile(file) {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Esse arquivo não é uma imagem. Escolhe uma foto JPG, PNG ou WebP.')
+  }
+  const objectUrl = URL.createObjectURL(file)
+  try {
+    const image = await new Promise((resolve, reject) => {
+      const img = new Image()
+      img.onload = () => resolve(img)
+      img.onerror = () => reject(new Error('Não consegui ler essa imagem. Tenta outra foto.'))
+      img.src = objectUrl
+    })
+    const side = Math.min(image.naturalWidth, image.naturalHeight)
+    if (!side) throw new Error('Não consegui ler essa imagem. Tenta outra foto.')
+    const sourceX = (image.naturalWidth - side) / 2
+    const sourceY = (image.naturalHeight - side) / 2
+    for (const size of [256, 192, 160, 128]) {
+      const canvas = document.createElement('canvas')
+      canvas.width = size
+      canvas.height = size
+      const context = canvas.getContext('2d')
+      context.fillStyle = '#0a0a0a'
+      context.fillRect(0, 0, size, size)
+      context.drawImage(image, sourceX, sourceY, side, side, 0, 0, size, size)
+      for (const quality of [0.82, 0.7, 0.58, 0.45]) {
+        const dataUrl = canvas.toDataURL('image/jpeg', quality)
+        if (dataUrl.length <= AVATAR_MAX_CHARS) return dataUrl
+      }
+    }
+    throw new Error('Essa foto ficou pesada demais mesmo comprimida. Tenta uma imagem menor.')
+  } finally {
+    URL.revokeObjectURL(objectUrl)
+  }
+}
+
+function Settings({ clients, projects, leads, profile, email, onSaveProfile, onChangePassword, onSignOut, onImportData, onClearData }) {
   const { toast } = useFeedback()
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(null)
   const [importMode, setImportMode] = useState('merge')
   const fileInputRef = useRef(null)
+  const avatarInputRef = useRef(null)
+  const [displayName, setDisplayName] = useState(profile?.displayName || '')
+  const [avatarDraft, setAvatarDraft] = useState(profile?.avatarUrl || null)
+  const [savingProfile, setSavingProfile] = useState(false)
+  const [processingPhoto, setProcessingPhoto] = useState(false)
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [changingPassword, setChangingPassword] = useState(false)
+  const profileDirty =
+    displayName.trim() !== (profile?.displayName || '').trim() ||
+    avatarDraft !== (profile?.avatarUrl || null)
 
   const usage = storageUsage()
   const usagePercent = Math.min(100, Math.round((usage / STORAGE_LIMIT_BYTES) * 100))
@@ -87,6 +138,61 @@ function Settings({ clients, projects, leads, onImportData, onClearData }) {
       sum + (project.slides || []).filter(slide => slide.image).length,
     0,
   )
+
+  async function handleAvatarFile(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setError('')
+    setProcessingPhoto(true)
+    try {
+      setAvatarDraft(await processAvatarFile(file))
+    } catch (photoError) {
+      setError(photoError.message)
+    } finally {
+      setProcessingPhoto(false)
+    }
+  }
+
+  async function saveProfile(event) {
+    event.preventDefault()
+    if (savingProfile) return
+    setError('')
+    setSavingProfile(true)
+    try {
+      await onSaveProfile({ displayName: displayName.trim(), avatarUrl: avatarDraft })
+      toast('Perfil salvo. Nome e foto já valem em qualquer aparelho.')
+    } catch (profileError) {
+      setError(profileError.message || 'Não consegui salvar o perfil. Tenta de novo.')
+    } finally {
+      setSavingProfile(false)
+    }
+  }
+
+  async function changePassword(event) {
+    event.preventDefault()
+    if (changingPassword) return
+    setError('')
+    if (newPassword.length < 6) {
+      setError('A nova senha precisa ter pelo menos 6 caracteres.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setError('A confirmação não bate com a nova senha. Confere e tenta de novo.')
+      return
+    }
+    setChangingPassword(true)
+    try {
+      await onChangePassword(newPassword)
+      setNewPassword('')
+      setConfirmPassword('')
+      toast('Senha alterada. Usa a nova no próximo login.')
+    } catch (passwordError) {
+      setError(passwordError.message || 'Não consegui trocar a senha. Tenta de novo.')
+    } finally {
+      setChangingPassword(false)
+    }
+  }
 
   function exportBackup() {
     const backup = {
@@ -205,7 +311,7 @@ function Settings({ clients, projects, leads, onImportData, onClearData }) {
         <div>
           <div className="eyebrow">SISTEMA</div>
           <h1>Configurações.</h1>
-          <p>Backup dos seus dados e uso do armazenamento local.</p>
+          <p>Seu perfil, backup dos dados e uso do armazenamento local.</p>
         </div>
       </motion.section>
 
@@ -246,6 +352,111 @@ function Settings({ clients, projects, leads, onImportData, onClearData }) {
       </AnimatePresence>
 
       <motion.section className="settings-grid" variants={staggerContainer}>
+        <motion.div className="settings-card spotlight" variants={riseItem} onMouseMove={spotlightMove}>
+          <div className="panel-title">PERFIL</div>
+          <form onSubmit={saveProfile}>
+            <div className="profile-photo-row">
+              <img
+                className="profile-photo"
+                src={avatarDraft || `${import.meta.env.BASE_URL}favicon.png`}
+                alt={avatarDraft ? 'Sua foto de perfil' : 'Logo MB (foto padrão)'}
+              />
+              <div className="profile-photo-actions">
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  onChange={handleAvatarFile}
+                />
+                <button
+                  type="button"
+                  className="ghost-button"
+                  disabled={processingPhoto || savingProfile}
+                  onClick={() => avatarInputRef.current?.click()}
+                >
+                  {processingPhoto ? 'Preparando foto…' : 'Trocar foto'}
+                </button>
+                {avatarDraft && (
+                  <button
+                    type="button"
+                    className="ghost-button danger"
+                    disabled={processingPhoto || savingProfile}
+                    onClick={() => setAvatarDraft(null)}
+                  >
+                    Remover foto
+                  </button>
+                )}
+              </div>
+            </div>
+            <p className="settings-note">
+              A foto é recortada em quadrado e comprimida antes de subir pra sua conta.
+              Sem foto, a logo MB aparece no lugar.
+            </p>
+            <label className="profile-field">
+              Nome de exibição
+              <input
+                type="text"
+                value={displayName}
+                maxLength={60}
+                placeholder="MB Design"
+                onChange={event => setDisplayName(event.target.value)}
+              />
+            </label>
+            <label className="profile-field">
+              E-mail da conta
+              <input type="email" value={email || ''} readOnly aria-readonly="true" />
+            </label>
+            <motion.button
+              type="submit"
+              className="primary-button full"
+              disabled={!profileDirty || savingProfile || processingPhoto}
+              whileTap={{ scale: 0.98 }}
+            >
+              {savingProfile ? 'Salvando perfil…' : 'Salvar perfil'}
+            </motion.button>
+          </form>
+
+          <div className="settings-divider" />
+
+          <form onSubmit={changePassword}>
+            <label className="profile-field">
+              Nova senha
+              <input
+                type="password"
+                value={newPassword}
+                minLength={6}
+                autoComplete="new-password"
+                placeholder="Mínimo 6 caracteres"
+                onChange={event => setNewPassword(event.target.value)}
+              />
+            </label>
+            <label className="profile-field">
+              Confirmar nova senha
+              <input
+                type="password"
+                value={confirmPassword}
+                minLength={6}
+                autoComplete="new-password"
+                placeholder="Repete a nova senha"
+                onChange={event => setConfirmPassword(event.target.value)}
+              />
+            </label>
+            <motion.button
+              type="submit"
+              className="ghost-button full"
+              disabled={changingPassword || !newPassword || !confirmPassword}
+              whileTap={{ scale: 0.98 }}
+            >
+              {changingPassword ? 'Trocando senha…' : 'Trocar senha'}
+            </motion.button>
+          </form>
+
+          <div className="settings-divider" />
+          <button type="button" className="ghost-button danger full" onClick={onSignOut}>
+            Sair da conta
+          </button>
+        </motion.div>
         <motion.div className="settings-card spotlight" variants={riseItem} onMouseMove={spotlightMove}>
           <div className="panel-title">ARMAZENAMENTO LOCAL</div>
           <div className="settings-usage-number">{formatBytes(usage)}</div>

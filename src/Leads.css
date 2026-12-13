@@ -552,3 +552,11 @@
     transition: none;
   }
 }
+
+/* v8: kanban mobile com snap + toque */
+@media (max-width: 820px) {
+  .kanban { -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .kanban::-webkit-scrollbar { display: none; }
+  .lead-actions button, .lead-move select { min-height: 44px; }
+  .lead-search input, .lead-toolbar select { font-size: 16px; min-height: 48px; }
+}

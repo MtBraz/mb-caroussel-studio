@@ -576,3 +576,11 @@
 .client-metric:hover {
   border-color: var(--lima);
 }
+
+/* v8: toque + inputs sem zoom */
+@media (max-width: 820px) {
+  .form-field input, .form-field select, .form-field textarea,
+  .client-search input { font-size: 16px; min-height: 48px; }
+  .client-actions button, .modal-close { min-width: 44px; min-height: 44px; }
+  .clients-page { padding-bottom: 28px; }
+}

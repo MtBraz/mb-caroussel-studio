@@ -8,7 +8,7 @@ import Editor from './Editor'
 import Leads from './Leads'
 import Settings from './Settings'
 import Login, { ConfigMissing } from './Login'
-import { getSupabase, isConfigured, isEmptyData, pullAll, pushDiff } from './cloud.js'
+import { getSupabase, isConfigured, isEmptyData, pullAll, pushDiff, translateAuthError } from './cloud.js'
 import {
   LEADS_KEY,
   dueLeads,
@@ -105,6 +105,30 @@ function AppShell({ session, onSignOut }) {
   const [storageError, setStorageError] = useState(false)
   // carregando | salvo | salvando | erro
   const [syncStatus, setSyncStatus] = useState('carregando')
+  // Perfil (nome + foto) mora no user_metadata do Supabase Auth.
+  const [profile, setProfile] = useState(() => ({
+    displayName: session.user.user_metadata?.display_name || '',
+    avatarUrl: session.user.user_metadata?.avatar_url || null,
+  }))
+  const displayName = profile.displayName?.trim() || 'MB Design'
+  const avatarSrc = profile.avatarUrl || `${import.meta.env.BASE_URL}favicon.png`
+
+  async function saveProfile({ displayName: nextName, avatarUrl }) {
+    const { data, error } = await supabase.auth.updateUser({
+      data: { display_name: nextName, avatar_url: avatarUrl },
+    })
+    if (error) throw new Error(translateAuthError(error))
+    const metadata = data?.user?.user_metadata || {}
+    setProfile({
+      displayName: metadata.display_name ?? nextName,
+      avatarUrl: metadata.avatar_url ?? avatarUrl,
+    })
+  }
+
+  async function changePassword(password) {
+    const { error } = await supabase.auth.updateUser({ password })
+    if (error) throw new Error(translateAuthError(error))
+  }
 
   const supabase = getSupabase()
   const userId = session.user.id
@@ -783,9 +807,9 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             {syncStatus === 'erro' && 'Erro ao sincronizar — dados locais intactos'}
           </div>
           <div className="profile">
-            <div className="avatar">MB</div>
+            <img className="avatar" src={avatarSrc} alt={`Foto de perfil de ${displayName}`} />
             <div className="profile-info">
-              <strong>MB Design</strong>
+              <strong>{displayName}</strong>
               <small>{session.user.email}</small>
             </div>
             <button type="button" className="sign-out" onClick={handleSignOut}>
@@ -803,7 +827,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           <div className="topbar-right">
             <span className={`status-dot sync-dot sync-${syncStatus}`} />{' '}
             {syncStatus === 'erro' ? 'Erro ao sincronizar' : 'Salvamento automático'}
-            <div className="top-avatar">MB</div>
+            <img className="top-avatar" src={avatarSrc} alt={`Foto de perfil de ${displayName}`} />
           </div>
         </header>
 
@@ -863,6 +887,11 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             clients={clients}
             projects={projects}
             leads={leads}
+            profile={profile}
+            email={session.user.email}
+            onSaveProfile={saveProfile}
+            onChangePassword={changePassword}
+            onSignOut={handleSignOut}
             onImportData={importData}
             onClearData={clearData}
           />
@@ -876,6 +905,36 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           </motion.div>
         </AnimatePresence>
       </main>
+      <nav className="mobile-nav" aria-label="Navegação principal">
+        {[
+          { page: 'Dashboard', label: 'Início' },
+          { page: 'Meus carrosséis', label: 'Carrosséis' },
+          { page: null, label: 'Novo' },
+          { page: 'Clientes', label: 'Clientes' },
+          { page: 'Leads', label: 'Leads' },
+          { page: 'Configurações', label: 'Config' },
+        ].map(item => {
+          const isActive = item.page && active === item.page && !editingProject
+          return (
+            <button
+              key={item.label}
+              type="button"
+              className={`mobile-nav-item ${isActive ? 'active' : ''} ${item.page ? '' : 'mobile-nav-new'}`}
+              aria-current={isActive ? 'page' : undefined}
+              aria-label={item.page ? item.page : 'Novo carrossel'}
+              onClick={() => (item.page ? selectPage(item.page) : createProject())}
+            >
+              <span className="mobile-nav-icon">{item.page ? icons[item.page] : '+'}</span>
+              <span>{item.label}</span>
+              {item.page === 'Leads' && crm.dueToday > 0 && (
+                <span className="mobile-nav-badge" aria-label={`${crm.dueToday} follow-up(s) para hoje`}>
+                  {crm.dueToday}
+                </span>
+              )}
+            </button>
+          )
+        })}
+      </nav>
     </div>
   )
 }

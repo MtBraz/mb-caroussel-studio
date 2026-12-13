@@ -191,3 +191,61 @@
 .settings-card:hover {
   border-color: var(--border-strong);
 }
+
+/* ---------- v8: perfil editável ---------- */
+.profile-photo-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 6px 0 14px;
+}
+.profile-photo {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--lima);
+  background: #0a0a0a;
+  flex-shrink: 0;
+}
+.profile-photo-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.profile-photo-actions .ghost-button { min-height: 44px; }
+.profile-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+  margin-bottom: 14px;
+}
+.profile-field input {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: rgba(242, 240, 235, 0.04);
+  color: var(--offwhite);
+  padding: 12px 14px;
+  font-size: 16px;
+  font-family: var(--font-body);
+  text-transform: none;
+  letter-spacing: normal;
+  outline: none;
+}
+.profile-field input:focus { border-color: var(--lima); }
+.profile-field input[readonly] { opacity: 0.65; }
+
+@media (max-width: 560px) {
+  .profile-photo-row { align-items: flex-start; }
+  .profile-photo { width: 72px; height: 72px; }
+  .profile-photo-actions { flex: 1; }
+  .profile-photo-actions .ghost-button { width: 100%; }
+}
