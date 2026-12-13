@@ -5,13 +5,24 @@ import { CountUp, FeedbackProvider } from './feedback'
 import { riseItem, spotlightMove, staggerContainer, useFeedback } from './anim'
 import Clients from './Clients'
 import Editor from './Editor'
+import Leads from './Leads'
 import Settings from './Settings'
+import {
+  LEADS_KEY,
+  dueLeads,
+  followUpState,
+  formatDateKey,
+  formatMoney,
+  leadMetrics,
+  overdueDays,
+  readLeads,
+} from './leads'
 
 const CLIENTS_KEY = 'mb-carousel-clients'
 const PROJECTS_KEY = 'mb-carousel-projects'
 
 const navigation = [
-  { label: 'Workspace', items: ['Dashboard', 'Meus carrosséis', 'Clientes'] },
+  { label: 'Workspace', items: ['Dashboard', 'Meus carrosséis', 'Clientes', 'Leads'] },
   { label: 'Criação', items: ['Novo carrossel', 'Biblioteca de templates', 'Identidade visual'] },
   { label: 'Sistema', items: ['Configurações'] },
 ]
@@ -20,6 +31,7 @@ const icons = {
   Dashboard: '◫',
   'Meus carrosséis': '▤',
   Clientes: '♙',
+  Leads: '◎',
   'Novo carrossel': '+',
   'Biblioteca de templates': '▦',
   'Identidade visual': '◈',
@@ -85,6 +97,7 @@ function AppShell() {
   const { toast } = useFeedback()
   const [active, setActive] = useState('Dashboard')
   const [projects, setProjects] = useState(() => readStorage(PROJECTS_KEY))
+  const [leads, setLeads] = useState(() => readLeads())
   const [editingId, setEditingId] = useState(null)
   const [storageError, setStorageError] = useState(false)
 
@@ -106,21 +119,38 @@ function AppShell() {
     }
   }
 
-  // Importação de backup: grava clientes e projetos juntos. Se não couber
-  // no armazenamento, restaura os valores anteriores e avisa — nada fica
-  // pela metade.
-  function importData(nextClients, nextProjects) {
+  function applyLeads(nextLeads) {
+    setLeads(nextLeads)
+    try {
+      localStorage.setItem(LEADS_KEY, JSON.stringify(nextLeads))
+      setStorageError(false)
+    } catch {
+      setStorageError(true)
+    }
+  }
+
+  // Importação de backup: grava clientes, projetos e leads juntos. Se não
+  // couber no armazenamento, restaura os valores anteriores e avisa — nada
+  // fica pela metade. nextLeads === null significa "backup antigo, sem o
+  // campo leads": os leads atuais são preservados, nunca apagados.
+  function importData(nextClients, nextProjects, nextLeads) {
     const previousClients = localStorage.getItem(CLIENTS_KEY)
     const previousProjects = localStorage.getItem(PROJECTS_KEY)
+    const previousLeads = localStorage.getItem(LEADS_KEY)
     try {
       localStorage.setItem(CLIENTS_KEY, JSON.stringify(nextClients))
       localStorage.setItem(PROJECTS_KEY, JSON.stringify(nextProjects))
+      if (nextLeads !== null) {
+        localStorage.setItem(LEADS_KEY, JSON.stringify(nextLeads))
+      }
     } catch {
       try {
         if (previousClients === null) localStorage.removeItem(CLIENTS_KEY)
         else localStorage.setItem(CLIENTS_KEY, previousClients)
         if (previousProjects === null) localStorage.removeItem(PROJECTS_KEY)
         else localStorage.setItem(PROJECTS_KEY, previousProjects)
+        if (previousLeads === null) localStorage.removeItem(LEADS_KEY)
+        else localStorage.setItem(LEADS_KEY, previousLeads)
       } catch {
         // Se nem restaurar couber, o aviso de armazenamento aparece.
         setStorageError(true)
@@ -128,6 +158,7 @@ function AppShell() {
       return false
     }
     setProjects(nextProjects)
+    if (nextLeads !== null) setLeads(nextLeads)
     setStorageError(false)
     return true
   }
@@ -136,10 +167,12 @@ function AppShell() {
     try {
       localStorage.removeItem(CLIENTS_KEY)
       localStorage.removeItem(PROJECTS_KEY)
+      localStorage.removeItem(LEADS_KEY)
     } catch {
       // Sem acesso ao armazenamento, ao menos limpa a tela.
     }
     setProjects([])
+    setLeads([])
     setEditingId(null)
     setStorageError(false)
   }
@@ -194,6 +227,8 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
     .format(new Date())
     .toUpperCase()
 
+  const crm = leadMetrics(leads)
+  const dueToday = dueLeads(leads)
   const completed = projects.filter(p => p.status === 'Concluído').length
   const inProgress = projects.filter(p => p.status === 'Em edição').length
   const sortedProjects = [...projects].sort(
@@ -380,6 +415,86 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           </motion.div>
         </motion.section>
 
+        <motion.section className="crm-section" variants={riseItem}>
+          <div className="section-header">
+            <div>
+              <div className="eyebrow">CRM · FOLLOW-UP</div>
+              <h2>Follow-up de hoje</h2>
+            </div>
+            <button className="text-button" onClick={() => setActive('Leads')}>
+              Abrir Leads <span className="btn-arrow">↗</span>
+            </button>
+          </div>
+
+          <div className="stats-grid crm-stats">
+            <div className="stat-card spotlight" onMouseMove={spotlightMove}>
+              <div className="stat-label">LEADS NO FUNIL <span>◎</span></div>
+              <div className="stat-number">
+                <CountUp value={crm.inFunnel} />
+              </div>
+              <div className="stat-foot">Novo + Conversando + Proposta</div>
+            </div>
+            <div className="stat-card spotlight" onMouseMove={spotlightMove}>
+              <div className="stat-label">EM NEGOCIAÇÃO <span>R$</span></div>
+              <div className="stat-number stat-number-money">
+                {formatMoney(crm.pipelineValue)}
+              </div>
+              <div className="stat-foot">Valor potencial do funil aberto</div>
+            </div>
+            <div className="stat-card spotlight" onMouseMove={spotlightMove}>
+              <div className="stat-label">FOLLOW-UP HOJE <span>◷</span></div>
+              <div className="stat-number">
+                <CountUp value={crm.dueToday} />
+              </div>
+              <div className="stat-foot">Vencidos + vencendo hoje</div>
+            </div>
+            <div className="stat-card spotlight" onMouseMove={spotlightMove}>
+              <div className="stat-label">CONVERSÃO DO MÊS <span>✓</span></div>
+              <div className="stat-number">
+                {crm.conversion === null ? '—' : `${crm.conversion}%`}
+              </div>
+              <div className="stat-foot">
+                {crm.closedThisMonth} fechado(s) de {crm.createdThisMonth} lead(s) do mês
+              </div>
+            </div>
+          </div>
+
+          {dueToday.length > 0 ? (
+            <div className="followup-list">
+              {dueToday.map(lead => (
+                <button
+                  key={lead.id}
+                  type="button"
+                  className="followup-row"
+                  onClick={() => setActive('Leads')}
+                >
+                  <span className="followup-name">
+                    <strong>{lead.name}</strong>
+                    <small>
+                      {lead.stage}
+                      {lead.origin ? ` · ${lead.origin}` : ''}
+                      {lead.service ? ` · ${lead.service}` : ''}
+                    </small>
+                  </span>
+                  <span
+                    className={`followup-when ${followUpState(lead) === 'overdue' ? 'overdue' : 'today'}`}
+                  >
+                    {followUpState(lead) === 'overdue'
+                      ? `VENCIDO HÁ ${overdueDays(lead)} ${overdueDays(lead) === 1 ? 'DIA' : 'DIAS'}`
+                      : `HOJE · ${formatDateKey(lead.nextFollowUp)}`}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="followup-empty">
+              {leads.length === 0
+                ? 'Nenhum lead cadastrado ainda. Quando o primeiro comentário virar conversa, cadastra em Leads e o follow-up se organiza sozinho.'
+                : 'Nada vencendo hoje. Funil em dia — próximo follow-up aparece aqui quando chegar a data.'}
+            </div>
+          )}
+        </motion.section>
+
         <motion.section className="projects-section" variants={riseItem}>
           <div className="section-header">
             <div>
@@ -506,6 +621,14 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                     )}
                     <span className="nav-icon">{icons[item]}</span>
                     <span className="nav-label">{item}</span>
+                    {item === 'Leads' && crm.dueToday > 0 && (
+                      <span
+                        className="nav-badge"
+                        aria-label={`${crm.dueToday} follow-up(s) para hoje`}
+                      >
+                        {crm.dueToday}
+                      </span>
+                    )}
                   </button>
                 )
               })}
@@ -517,7 +640,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           <div className="plan-card">
             <div className="plan-title">Workspace local</div>
             <div className="plan-description">
-              Clientes e projetos ficam salvos neste navegador. Faça backup em Configurações para não perder nada.
+              Clientes, projetos e leads ficam salvos neste navegador. Faça backup em Configurações para não perder nada.
             </div>
           </div>
           <div className="profile">
@@ -584,10 +707,17 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           />
         ) : active === 'Clientes' ? (
           <Clients />
+        ) : active === 'Leads' ? (
+          <Leads
+            leads={leads}
+            onChangeLeads={applyLeads}
+            onGoClients={() => setActive('Clientes')}
+          />
         ) : active === 'Configurações' ? (
           <Settings
             clients={clients}
             projects={projects}
+            leads={leads}
             onImportData={importData}
             onClearData={clearData}
           />
