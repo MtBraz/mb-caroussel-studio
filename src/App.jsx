@@ -21,8 +21,26 @@ import Proposals, { ProposalStatusChip } from './Proposals'
 import Finance from './Finance'
 import Contracts from './Contracts'
 import Management from './Management'
+import Briefings from './Briefings'
+import Calculator from './Calculator'
+import ThemeToggle from './ThemeToggle'
+import { LiveClock, NextPostCountdown } from './Clock'
+import { DaySummary, NotificationBell } from './Notifications'
+import { BRIEFINGS_KEY, processBriefingResponses, readBriefings, unseenBriefings, briefingTokenFromLocation } from './briefings'
+import { PACKAGES_KEY, readPackages } from './calculator'
+import {
+  buildNotifications,
+  dismiss as dismissNotification,
+  fireBrowserNotifications,
+  markAllRead as markAllNotificationsRead,
+  markRead as markNotificationRead,
+  notificationPermission,
+  readNotificationState,
+  saveNotificationState,
+  unreadCount as unreadNotificationCount,
+} from './notifications'
 import { CONTRACTS_KEY, readContracts } from './contracts'
-import { MANAGEMENT_KEY, RECEIPTS_KEY, SUBSCRIPTIONS_KEY, TIMELOGS_KEY, dueSoon, newReceipt, readManagement, readReceipts, readSubscriptions, readTimelogs } from './management'
+import { MANAGEMENT_KEY, RECEIPTS_KEY, SUBSCRIPTIONS_KEY, TIMELOGS_KEY, dueSoon, newReceipt, readManagement, readReceipts, readSubscriptions, readTimelogs, settingsItem } from './management'
 import {
   TRANSACTIONS_KEY,
   financeSuggestions,
@@ -39,6 +57,7 @@ import {
   sortProposals,
 } from './proposals'
 import PublicApproval from './PublicApproval'
+import PublicBriefing from './PublicBriefing'
 import {
   APPROVALS_KEY,
   latestApprovalFor,
@@ -49,7 +68,7 @@ import {
   unseenResponses,
 } from './approvals'
 import Login, { ConfigMissing } from './Login'
-import { getSupabase, isConfigured, isEmptyData, pullAll, pullApprovals, pushDiff, translateAuthError } from './cloud.js'
+import { getSupabase, isConfigured, isEmptyData, pullAll, pullApprovals, pullBriefings, pushDiff, translateAuthError } from './cloud.js'
 import {
   LEADS_KEY,
   applyStageChange,
@@ -68,7 +87,7 @@ const CLIENTS_KEY = 'mb-carousel-clients'
 const PROJECTS_KEY = 'mb-carousel-projects'
 
 const navigation = [
-  { label: 'Workspace', items: ['Dashboard', 'Meus carrosséis', 'Calendário', 'Produção', 'Aprovações', 'Notas', 'Clientes', 'Leads', 'Propostas', 'Contratos', 'Financeiro', 'Gestão'] },
+  { label: 'Workspace', items: ['Dashboard', 'Meus carrosséis', 'Calendário', 'Produção', 'Aprovações', 'Briefings', 'Notas', 'Clientes', 'Leads', 'Propostas', 'Calculadora', 'Contratos', 'Financeiro', 'Gestão'] },
   { label: 'Criação', items: ['Novo carrossel', 'Biblioteca de templates', 'Identidade visual'] },
   { label: 'Sistema', items: ['Configurações'] },
 ]
@@ -83,6 +102,8 @@ const icons = {
   Clientes: '♙',
   Leads: '◎',
   Propostas: '◧',
+  Briefings: '✎',
+  Calculadora: '%',
   Financeiro: 'R$',
   Contratos: '§',
   Gestão: '◔',
@@ -158,6 +179,9 @@ function AppShell({ session, onSignOut }) {
   const [subscriptions, setSubscriptions] = useState(() => readSubscriptions())
   const [timelogs, setTimelogs] = useState(() => readTimelogs())
   const [management, setManagement] = useState(() => readManagement())
+  const [briefings, setBriefings] = useState(() => readBriefings())
+  const [packages, setPackages] = useState(() => readPackages())
+  const [notifState, setNotifState] = useState(() => readNotificationState())
   // Sugestão de receita vinda de Propostas/Leads: Financeiro abre pré-preenchido.
   const [financeSeed, setFinanceSeed] = useState(null)
   // Lead vindo do CRM: o gerador abre com a proposta pré-preenchida.
@@ -203,8 +227,8 @@ function AppShell({ session, onSignOut }) {
   const userId = session.user.id
   // Foto do que ja esta confirmado na nuvem; o push envia so a diferenca.
   const syncedRef = useRef(null)
-  const dataRef = useRef({ clients, projects, leads, posts, notes, templates, approvals, proposals, transactions, contracts, receipts, subscriptions, timelogs, management })
-  useEffect(() => { dataRef.current = { clients, projects, leads, posts, notes, templates, approvals, proposals, transactions, contracts, receipts, subscriptions, timelogs, management } })
+  const dataRef = useRef({ clients, projects, leads, posts, notes, templates, approvals, proposals, transactions, contracts, receipts, subscriptions, timelogs, management, briefings, packages })
+  useEffect(() => { dataRef.current = { clients, projects, leads, posts, notes, templates, approvals, proposals, transactions, contracts, receipts, subscriptions, timelogs, management, briefings, packages } })
   const syncTimer = useRef(null)
   const initialSyncDone = useRef(false)
 
@@ -224,6 +248,8 @@ function AppShell({ session, onSignOut }) {
       localStorage.setItem(SUBSCRIPTIONS_KEY, JSON.stringify(data.subscriptions || []))
       localStorage.setItem(TIMELOGS_KEY, JSON.stringify(data.timelogs || []))
       localStorage.setItem(MANAGEMENT_KEY, JSON.stringify(data.management || []))
+      localStorage.setItem(BRIEFINGS_KEY, JSON.stringify(data.briefings || []))
+      localStorage.setItem(PACKAGES_KEY, JSON.stringify(data.packages || []))
       setStorageError(false)
       return true
     } catch {
@@ -247,6 +273,8 @@ function AppShell({ session, onSignOut }) {
     setSubscriptions(data.subscriptions || [])
     setTimelogs(data.timelogs || [])
     setManagement(data.management || [])
+    setBriefings(data.briefings || [])
+    setPackages(data.packages || [])
     writeLocal(data)
   }
 
@@ -289,7 +317,7 @@ function AppShell({ session, onSignOut }) {
         // Dados locais tem dono: se foram deixados por OUTRA conta neste
         // navegador, nunca migram para a conta atual — a nuvem manda.
         const localOwner = localStorage.getItem('mb-carousel-owner')
-        const empty = { clients: [], projects: [], leads: [], posts: [], notes: [], templates: [], approvals: [], proposals: [], transactions: [], contracts: [], receipts: [], subscriptions: [], timelogs: [], management: [] }
+        const empty = { clients: [], projects: [], leads: [], posts: [], notes: [], templates: [], approvals: [], proposals: [], transactions: [], contracts: [], receipts: [], subscriptions: [], timelogs: [], management: [], briefings: [], packages: [] }
         const local = localOwner && localOwner !== userId ? empty : dataRef.current
         let base
         if (isEmptyData(cloud) && !isEmptyData(local)) {
@@ -303,13 +331,27 @@ function AppShell({ session, onSignOut }) {
         // Studio estava fechado: vira nota + movimentação do post uma
         // única vez (processedAt), e o diff sobe de volta pra nuvem.
         const processed = processApprovalResponses(base)
-        const finalData = processed ? { ...base, ...processed } : base
+        const afterApprovals = processed ? { ...base, ...processed } : base
+        // Briefing respondido pelo link (v21) enquanto o Studio estava
+        // fechado: vira nota uma única vez (processedAt), igual aprovação.
+        const processedBriefings = processBriefingResponses(afterApprovals)
+        const finalData = processedBriefings
+          ? { ...afterApprovals, ...processedBriefings }
+          : afterApprovals
         setAllData(finalData)
         dataRef.current = finalData
         syncedRef.current = JSON.parse(JSON.stringify(base))
         try { localStorage.setItem('mb-carousel-owner', userId) } catch { /* sem storage */ }
         initialSyncDone.current = true
         setSyncStatus('salvo')
+        if (processedBriefings) {
+          toast(
+            processedBriefings.processed.length === 1
+              ? `Briefing respondido: ${processedBriefings.processed[0].clientName} respondeu (${processedBriefings.processed[0].serviceLabel}). Confere em Briefings.`
+              : `${processedBriefings.processed.length} briefings respondidos. Confere em Briefings.`,
+          )
+          flushSync()
+        }
         if (processed) {
           toast(
             processed.processed.length === 1
@@ -355,6 +397,8 @@ function AppShell({ session, onSignOut }) {
         localStorage.removeItem(SUBSCRIPTIONS_KEY)
         localStorage.removeItem(TIMELOGS_KEY)
         localStorage.removeItem(MANAGEMENT_KEY)
+        localStorage.removeItem(BRIEFINGS_KEY)
+        localStorage.removeItem(PACKAGES_KEY)
         localStorage.removeItem('mb-carousel-owner')
       } catch { /* sem storage */ }
     }
@@ -512,6 +556,28 @@ function AppShell({ session, onSignOut }) {
     setManagement(next)
     try {
       localStorage.setItem(MANAGEMENT_KEY, JSON.stringify(next))
+      setStorageError(false)
+    } catch {
+      setStorageError(true)
+    }
+    scheduleSync()
+  }
+
+  function applyBriefings(next) {
+    setBriefings(next)
+    try {
+      localStorage.setItem(BRIEFINGS_KEY, JSON.stringify(next))
+      setStorageError(false)
+    } catch {
+      setStorageError(true)
+    }
+    scheduleSync()
+  }
+
+  function applyPackages(next) {
+    setPackages(next)
+    try {
+      localStorage.setItem(PACKAGES_KEY, JSON.stringify(next))
       setStorageError(false)
     } catch {
       setStorageError(true)
@@ -700,6 +766,70 @@ function AppShell({ session, onSignOut }) {
     return processed ? processed.processed.length : 0
   }
 
+  /* Briefings (v21): idem aprovações — relê a tabela como dono e
+     processa respostas novas (nota uma única vez). */
+  async function refreshBriefings() {
+    await flushSync()
+    const cloudBriefings = await pullBriefings(supabase)
+    const current = dataRef.current
+    const processed = processBriefingResponses({
+      briefings: cloudBriefings,
+      notes: current.notes,
+    })
+    const nextData = {
+      ...current,
+      briefings: processed ? processed.briefings : cloudBriefings,
+      notes: processed ? processed.notes : current.notes,
+    }
+    if (syncedRef.current) {
+      syncedRef.current = { ...syncedRef.current, briefings: JSON.parse(JSON.stringify(cloudBriefings)) }
+    }
+    setBriefings(nextData.briefings)
+    setNotes(nextData.notes)
+    dataRef.current = nextData
+    writeLocal(nextData)
+    scheduleSync()
+    return processed ? processed.processed.length : 0
+  }
+
+  /* Calculadora (v21) -> proposta nova pré-preenchida. */
+  function createProposalFromCalc(proposalSeedData) {
+    setEditingId(null)
+    setProposalSeed({ proposal: proposalSeedData, nonce: Date.now() })
+    setActive('Propostas')
+    toast('Proposta montada a partir do pacote ✓ Revisa itens e valores e manda.')
+  }
+
+  /* Valor/hora da calculadora mora no settings da Gestão
+     (calcHourlyRate; fallback: custo/hora já cadastrado). */
+  const calcSettings = settingsItem(management)
+  const calcHourlyRate = Number(calcSettings?.calcHourlyRate ?? calcSettings?.hourlyRate) || 0
+  function saveCalcHourlyRate(value) {
+    const existing = settingsItem(management)
+    const now = new Date().toISOString()
+    if (existing) {
+      applyManagement(
+        management.map(item =>
+          item.id === existing.id ? { ...item, calcHourlyRate: value, updatedAt: now } : item,
+        ),
+      )
+    } else {
+      applyManagement([
+        ...management,
+        {
+          id: crypto.randomUUID(),
+          kind: 'settings',
+          hourlyRate: 0,
+          calcHourlyRate: value,
+          issuerName: '',
+          issuerDoc: '',
+          createdAt: now,
+          updatedAt: now,
+        },
+      ])
+    }
+  }
+
   function movePostToReady(post) {
     applyPosts(
       posts.map(item =>
@@ -750,7 +880,7 @@ function AppShell({ session, onSignOut }) {
         localStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(nextTransactions))
       }
       // v20: coleções novas — backup antigo sem o campo preserva o atual.
-      for (const [field, key] of [['contracts', CONTRACTS_KEY], ['receipts', RECEIPTS_KEY], ['subscriptions', SUBSCRIPTIONS_KEY], ['timelogs', TIMELOGS_KEY], ['management', MANAGEMENT_KEY]]) {
+      for (const [field, key] of [['contracts', CONTRACTS_KEY], ['receipts', RECEIPTS_KEY], ['subscriptions', SUBSCRIPTIONS_KEY], ['timelogs', TIMELOGS_KEY], ['management', MANAGEMENT_KEY], ['briefings', BRIEFINGS_KEY], ['packages', PACKAGES_KEY]]) {
         if (Array.isArray(extra[field])) localStorage.setItem(key, JSON.stringify(extra[field]))
       }
     } catch {
@@ -793,6 +923,17 @@ function AppShell({ session, onSignOut }) {
     if (Array.isArray(extra.subscriptions)) setSubscriptions(extra.subscriptions)
     if (Array.isArray(extra.timelogs)) setTimelogs(extra.timelogs)
     if (Array.isArray(extra.management)) setManagement(extra.management)
+    if (Array.isArray(extra.briefings)) setBriefings(extra.briefings)
+    if (Array.isArray(extra.packages)) setPackages(extra.packages)
+    if (extra.notificationState) {
+      const nextNotif = {
+        read: Array.isArray(extra.notificationState.read) ? extra.notificationState.read : [],
+        dismissed: Array.isArray(extra.notificationState.dismissed) ? extra.notificationState.dismissed : [],
+        notified: Array.isArray(extra.notificationState.notified) ? extra.notificationState.notified : [],
+      }
+      setNotifState(nextNotif)
+      saveNotificationState(nextNotif)
+    }
     setStorageError(false)
     scheduleSync()
     return true
@@ -814,6 +955,8 @@ function AppShell({ session, onSignOut }) {
       localStorage.removeItem(SUBSCRIPTIONS_KEY)
       localStorage.removeItem(TIMELOGS_KEY)
       localStorage.removeItem(MANAGEMENT_KEY)
+      localStorage.removeItem(BRIEFINGS_KEY)
+      localStorage.removeItem(PACKAGES_KEY)
     } catch {
       // Sem acesso ao armazenamento, ao menos limpa a tela.
     }
@@ -831,6 +974,8 @@ function AppShell({ session, onSignOut }) {
     setSubscriptions([])
     setTimelogs([])
     setManagement([])
+    setBriefings([])
+    setPackages([])
     setEditingId(null)
     setStorageError(false)
     scheduleSync()
@@ -1035,6 +1180,42 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
   const financeMonth = summarize(transactions, periodRange('mes', financeTodayKey()))
   const financeSuggestionCount = financeSuggestions({ proposals, leads, transactions }).length
   const dueSoonCount = dueSoon({ transactions, subscriptions, receipts }).length
+  const unseenBriefingCount = unseenBriefings(briefings).length
+  // Notificações (v21): derivadas dos dados, ids estáveis, lidas/
+  // dispensadas neste aparelho. O disparo no navegador só acontece
+  // com permissão concedida e só para id nunca avisado (sem spam);
+  // na primeira vez com permissão, o que já existia é marcado como
+  // avisado sem disparar em massa.
+  const notifications = buildNotifications({
+    leads, posts, transactions, subscriptions, receipts,
+    briefings, approvals, contracts, clients,
+  })
+  const unreadNotifCount = unreadNotificationCount(notifications, notifState)
+  const notifSignature = notifications.map(item => item.id).join('|')
+  useEffect(() => {
+    if (!initialSyncDone.current) return
+    if (notificationPermission() !== 'granted') return
+    // Sistema externo (Notification API + localStorage): dispara fora
+    // do ciclo de render e só então grava o estado atualizado.
+    const timer = setTimeout(() => {
+      setNotifState(current => {
+        const next = fireBrowserNotifications(notifications, current)
+        if (next !== current) saveNotificationState(next)
+        return next
+      })
+    }, 0)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notifSignature])
+  function updateNotifState(next) {
+    setNotifState(next)
+    saveNotificationState(next)
+  }
+  function navigateFromNotification(page) {
+    setMoreOpen(false)
+    setEditingId(null)
+    setActive(page)
+  }
   const sortedProjects = [...projects].sort(
     (a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0),
   )
@@ -1255,6 +1436,21 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
         <motion.section className="crm-section" variants={riseItem}>
           <div className="section-header">
             <div>
+              <div className="eyebrow">RESUMO DO DIA{unreadNotifCount > 0 ? ` · ${unreadNotifCount} NÃO LIDA(S)` : ''}</div>
+              <h2>Pedindo atenção</h2>
+            </div>
+          </div>
+          <DaySummary
+            notifications={notifications}
+            state={notifState}
+            onNavigate={navigateFromNotification}
+            onMarkRead={id => updateNotifState(markNotificationRead(notifState, id))}
+          />
+        </motion.section>
+
+        <motion.section className="crm-section" variants={riseItem}>
+          <div className="section-header">
+            <div>
               <div className="eyebrow">CRM · FOLLOW-UP</div>
               <h2>Follow-up de hoje</h2>
             </div>
@@ -1338,6 +1534,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             <div>
               <div className="eyebrow">CALENDÁRIO · PRÓXIMOS 7 DIAS</div>
               <h2>Próximos posts</h2>
+              <NextPostCountdown posts={posts} />
             </div>
             <button className="text-button" onClick={() => setActive('Calendário')}>
               Abrir Calendário <span className="btn-arrow">↗</span>
@@ -1726,6 +1923,14 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                         {unseenApprovalCount}
                       </span>
                     )}
+                    {item === 'Briefings' && unseenBriefingCount > 0 && (
+                      <span
+                        className="nav-badge"
+                        aria-label={`${unseenBriefingCount} briefing(s) respondido(s) não visto(s)`}
+                      >
+                        {unseenBriefingCount}
+                      </span>
+                    )}
                     {item === 'Leads' && crm.dueToday > 0 && (
                       <span
                         className="nav-badge"
@@ -1761,7 +1966,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           <div className="plan-card">
             <div className="plan-title">Workspace na nuvem</div>
             <div className="plan-description">
-              Clientes, projetos, leads, posts, notas, templates, aprovações, propostas, financeiro, contratos e gestão sincronizam com sua conta. Backup em Configurações continua valendo como cópia extra.
+              Clientes, projetos, leads, posts, notas, templates, aprovações, briefings, propostas, pacotes, financeiro, contratos e gestão sincronizam com sua conta. Backup em Configurações continua valendo como cópia extra.
             </div>
           </div>
           <div className="sync-status" role="status">
@@ -1800,6 +2005,16 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
               <span className="topbar-search-label">Buscar</span>
               <kbd>Ctrl K</kbd>
             </button>
+            <LiveClock />
+            <ThemeToggle />
+            <NotificationBell
+              notifications={notifications}
+              state={notifState}
+              onMarkRead={id => updateNotifState(markNotificationRead(notifState, id))}
+              onMarkAllRead={() => updateNotifState(markAllNotificationsRead(notifState, notifications))}
+              onDismiss={id => updateNotifState(dismissNotification(notifState, id))}
+              onNavigate={navigateFromNotification}
+            />
             <span className={`status-dot sync-dot sync-${syncStatus}`} />{' '}
             {syncStatus === 'erro' ? 'Erro ao sincronizar' : 'Salvamento automático'}
             <img className="top-avatar" src={avatarSrc} alt={`Foto de perfil de ${displayName}`} />
@@ -1880,6 +2095,25 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             onRefresh={refreshApprovals}
             onOpenProject={projectId => setEditingId(projectId)}
             onMovePostToReady={movePostToReady}
+          />
+        ) : active === 'Briefings' ? (
+          <Briefings
+            briefings={briefings}
+            clients={clients}
+            leads={leads}
+            onChangeBriefings={applyBriefings}
+            onRefresh={refreshBriefings}
+            onGoNotes={() => setActive('Notas')}
+          />
+        ) : active === 'Calculadora' ? (
+          <Calculator
+            packages={packages}
+            onChangePackages={applyPackages}
+            clients={clients}
+            leads={leads}
+            hourlyRate={calcHourlyRate}
+            onSaveHourlyRate={saveCalcHourlyRate}
+            onSendToProposal={createProposalFromCalc}
           />
         ) : active === 'Notas' ? (
           <Notes
@@ -1986,6 +2220,9 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             subscriptions={subscriptions}
             timelogs={timelogs}
             management={management}
+            briefings={briefings}
+            packages={packages}
+            notificationState={notifState}
             profile={profile}
             email={session.user.email}
             onSaveProfile={saveProfile}
@@ -2055,7 +2292,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                 <span className="mobile-nav-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.8-3.8" /></svg></span>
                 <span>Buscar</span>
               </button>
-              {['Financeiro', 'Gestão', 'Contratos', 'Propostas', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações'].map(
+              {['Financeiro', 'Gestão', 'Contratos', 'Propostas', 'Calculadora', 'Briefings', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações'].map(
                 item => (
                   <button
                     key={item}
@@ -2070,6 +2307,9 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                     <span>{item}</span>
                     {item === 'Aprovações' && unseenApprovalCount > 0 && (
                       <span className="nav-badge">{unseenApprovalCount}</span>
+                    )}
+                    {item === 'Briefings' && unseenBriefingCount > 0 && (
+                      <span className="nav-badge">{unseenBriefingCount}</span>
                     )}
                     {item === 'Financeiro' && financeSuggestionCount > 0 && (
                       <span className="nav-badge">{financeSuggestionCount}</span>
@@ -2091,7 +2331,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           { page: 'Leads', label: 'Leads' },
           { page: 'Mais', label: 'Mais' },
         ].map(item => {
-          const morePages = ['Financeiro', 'Gestão', 'Contratos', 'Propostas', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações']
+          const morePages = ['Financeiro', 'Gestão', 'Contratos', 'Propostas', 'Calculadora', 'Briefings', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações']
           const isActive =
             item.page === 'Mais'
               ? morePages.includes(active) && !editingProject
@@ -2128,12 +2368,12 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                   {production.overdue}
                 </span>
               )}
-              {item.page === 'Mais' && unseenApprovalCount > 0 && (
+              {item.page === 'Mais' && unseenApprovalCount + unseenBriefingCount > 0 && (
                 <span
                   className="mobile-nav-badge"
-                  aria-label={`${unseenApprovalCount} resposta(s) nova(s) de aprovação`}
+                  aria-label={`${unseenApprovalCount + unseenBriefingCount} resposta(s) nova(s) de cliente`}
                 >
-                  {unseenApprovalCount}
+                  {unseenApprovalCount + unseenBriefingCount}
                 </span>
               )}
             </button>
@@ -2167,9 +2407,11 @@ function App() {
   // Portal público (v14): link #/aprovar/TOKEN abre a página do
   // cliente ANTES de qualquer login — quem tem o link não tem conta.
   const [publicToken, setPublicToken] = useState(() => tokenFromLocation())
+  const [briefingToken, setBriefingToken] = useState(() => briefingTokenFromLocation())
   useEffect(() => {
     function onHashChange() {
       setPublicToken(tokenFromLocation())
+      setBriefingToken(briefingTokenFromLocation())
     }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
@@ -2198,7 +2440,9 @@ function App() {
   return (
     <MotionConfig reducedMotion="user">
       <FeedbackProvider>
-        {publicToken && isConfigured() ? (
+        {briefingToken && isConfigured() ? (
+          <PublicBriefing supabase={supabase} token={briefingToken} />
+        ) : publicToken && isConfigured() ? (
           <PublicApproval supabase={supabase} token={publicToken} />
         ) : !isConfigured() ? (
           <ConfigMissing />
