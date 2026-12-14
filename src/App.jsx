@@ -114,6 +114,18 @@ const icons = {
 }
 
 
+// Nome curto da tela pra topbar mobile (preenche o espaço à esquerda
+// sem espremer busca/relógio/tema/sino/avatar). Desktop usa o breadcrumb.
+const shortPageNames = {
+  Dashboard: 'Início',
+  'Meus carrosséis': 'Carrosséis',
+  'Novo carrossel': 'Novo',
+  'Biblioteca de templates': 'Biblioteca',
+  'Identidade visual': 'Identidade',
+  'Configurações': 'Config',
+  Calculadora: 'Cálculo',
+}
+
 function readStorage(key) {
   try {
     const parsed = JSON.parse(localStorage.getItem(key))
@@ -1992,7 +2004,12 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
       <main className="main-content">
         <header className="topbar">
           <div className="breadcrumb">
-            Workspace <span>/</span> {editingProject ? 'Editor' : active}
+            <span className="breadcrumb-full">
+              Workspace <span>/</span> {editingProject ? 'Editor' : active}
+            </span>
+            <span className="breadcrumb-page">
+              {editingProject ? 'Editor' : (shortPageNames[active] ?? active)}
+            </span>
           </div>
           <div className="topbar-right">
             <button

@@ -1430,15 +1430,72 @@ img, video, canvas, svg { max-width: 100%; }
   }
 }
 
-/* Telas estreitas: breadcrumb sai pra relógio + botões + avatar
-   caberem com respiro (390/360/320 sem corte nem rolagem lateral). */
+/* Nome curto da página só aparece na topbar mobile (≤640px). */
+.breadcrumb-page {
+  display: none;
+}
+
+/* Telas estreitas: breadcrumb completo sai e entra o nome da página
+   em mono à esquerda — nada de espaço vazio, sem espremer relógio,
+   botões nem avatar (390/360/320 sem corte nem rolagem lateral). */
 @media (max-width: 640px) {
-  .topbar .breadcrumb {
+  .topbar .breadcrumb-full {
     display: none;
+  }
+  .topbar .breadcrumb {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .topbar .breadcrumb-page {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--offwhite);
+  }
+  /* Marcador lima antes do nome — assinatura MB, preenche o canto. */
+  .topbar .breadcrumb::before {
+    content: '';
+    flex: 0 0 8px;
+    width: 8px;
+    height: 8px;
+    background: var(--lima);
   }
   .topbar {
     padding-left: 14px;
     padding-right: 14px;
+  }
+  /* Enxuga pra o nome caber inteiro: ponto de sync sai no mobile
+     (estado segue no desktop) e o respiro entre botões aperta. */
+  .topbar .status-dot {
+    display: none;
+  }
+  .topbar-right {
+    gap: 6px;
+  }
+}
+
+/* ≤380px: nome da página + relógio + 3 botões 44px + avatar não
+   cabem juntos sem espremer nem cortar o nome. O nome ganha o canto
+   (era o vazio que incomodava); o relógio volta a partir de 381px
+   (no iPhone de 390 os dois convivem) e segue no desktop e na
+   contagem da dashboard. */
+@media (max-width: 380px) {
+  .topbar .live-clock {
+    display: none;
+  }
+  .topbar .breadcrumb-page {
+    letter-spacing: 0.06em;
   }
 }
 
