@@ -1,0 +1,340 @@
+/* Briefings (v21) — lista, formulário de criação e respostas.
+   Só variáveis do tema: nasce certo no escuro e no claro. */
+
+.briefing-welcome-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.briefing-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.briefing-filter {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--mute);
+  border-radius: 999px;
+  padding: 9px 16px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  min-height: 44px;
+}
+
+.briefing-filter.active {
+  background: var(--lima);
+  border-color: var(--lima);
+  color: #0a0a0a;
+}
+
+.briefing-list {
+  display: grid;
+  gap: 14px;
+}
+
+.briefing-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 20px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.briefing-card.is-new {
+  border-color: var(--lima);
+  box-shadow: 0 0 0 1px var(--lima) inset;
+}
+
+.briefing-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.briefing-card-title {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.briefing-card-title strong {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.briefing-card-title small {
+  color: var(--mute);
+  font-size: 13px;
+}
+
+.briefing-chip {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-radius: 999px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  color: var(--mute);
+  white-space: nowrap;
+}
+
+.briefing-chip.is-aguardando {
+  color: #ffd23e;
+  border-color: rgba(255, 210, 62, 0.5);
+}
+
+html[data-theme='light'] .briefing-chip.is-aguardando {
+  color: #8a6100;
+  border-color: rgba(138, 97, 0, 0.45);
+}
+
+.briefing-chip.is-respondido {
+  background: var(--lima);
+  border-color: var(--lima);
+  color: #0a0a0a;
+}
+
+.briefing-new-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  background: var(--offwhite);
+  color: var(--bg);
+  border-radius: 999px;
+  padding: 6px 10px;
+}
+
+.briefing-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  color: var(--mute);
+  font-size: 13px;
+  font-family: var(--font-mono);
+}
+
+.briefing-card-actions,
+.briefing-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.briefing-note {
+  color: var(--mute);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.briefing-error {
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  background: rgba(255, 107, 94, 0.1);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.briefing-answers {
+  display: grid;
+  gap: 14px;
+  border-top: 1px dashed var(--border-strong);
+  padding-top: 14px;
+}
+
+.briefing-answer strong {
+  display: block;
+  font-size: 14px;
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
+.briefing-answer p {
+  color: var(--mute);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+/* ---------- formulário de criação ---------- */
+
+.briefing-form {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 24px;
+  display: grid;
+  gap: 16px;
+  margin-bottom: 20px;
+  min-width: 0;
+}
+
+.briefing-form h2 {
+  font-size: clamp(22px, 4vw, 30px);
+}
+
+.briefing-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 14px;
+}
+
+.briefing-field {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.briefing-field > span {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+
+.briefing-field input,
+.briefing-field select,
+.briefing-field textarea {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--offwhite);
+  padding: 12px 14px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.briefing-field textarea {
+  resize: vertical;
+}
+
+.briefing-field input:focus,
+.briefing-field select:focus,
+.briefing-field textarea:focus {
+  outline: 2px solid var(--lima);
+  outline-offset: 1px;
+  border-color: var(--lima);
+}
+
+.briefing-questions {
+  display: grid;
+  gap: 12px;
+}
+
+.briefing-question {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  background: var(--surface);
+  min-width: 0;
+}
+
+.briefing-question-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.briefing-question-num {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--mute);
+  letter-spacing: 0.1em;
+}
+
+.briefing-question-tools {
+  display: flex;
+  gap: 6px;
+}
+
+.briefing-question-tools button {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--card);
+  color: var(--offwhite);
+  font-size: 16px;
+}
+
+.briefing-question-tools button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.briefing-question-tools button.danger {
+  color: var(--danger);
+}
+
+.briefing-question-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: end;
+}
+
+.briefing-question-row .briefing-field {
+  flex: 1 1 200px;
+}
+
+.briefing-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 48px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.briefing-check input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--lima);
+  flex-shrink: 0;
+}
+
+.briefing-add-question {
+  justify-self: start;
+  min-height: 48px;
+}
+
+@media (max-width: 560px) {
+  .briefing-card,
+  .briefing-form {
+    padding: 16px;
+    border-radius: 16px;
+  }
+  .briefing-welcome-actions {
+    width: 100%;
+  }
+  .briefing-welcome-actions > button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .briefing-form-actions > button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

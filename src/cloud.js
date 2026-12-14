@@ -2,14 +2,14 @@ import { createClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js'
 
 /* ------------------------------------------------------------------ */
-/* Cliente Supabase + sincronização clients/projects/leads/posts/notes/templates/approvals/proposals/transactions/contracts/receipts/subscriptions/timelogs/management */
+/* Cliente Supabase + sincronização clients/projects/leads/posts/notes/templates/approvals/proposals/transactions/contracts/receipts/subscriptions/timelogs/management/briefings/packages */
 /*                                                                    */
 /* Cada item vira uma linha: { id, user_id, data (jsonb), updated_at }*/
 /* A regra RLS no banco garante que cada usuário só enxerga as        */
 /* próprias linhas — a chave anon é pública, a proteção é o RLS.      */
 /* ------------------------------------------------------------------ */
 
-export const COLLECTIONS = ['clients', 'projects', 'leads', 'posts', 'notes', 'templates', 'approvals', 'proposals', 'transactions', 'contracts', 'receipts', 'subscriptions', 'timelogs', 'management']
+export const COLLECTIONS = ['clients', 'projects', 'leads', 'posts', 'notes', 'templates', 'approvals', 'proposals', 'transactions', 'contracts', 'receipts', 'subscriptions', 'timelogs', 'management', 'briefings', 'packages']
 
 export function isConfigured(url = SUPABASE_URL, key = SUPABASE_ANON_KEY) {
   return (
@@ -58,12 +58,13 @@ export function diffCollection(previous, next) {
   return { upserts, deletes }
 }
 
-/* Approvals (v14) tem colunas próprias além do jsonb: token_hash,
+/* Approvals (v14) e briefings (v21) têm colunas próprias além do
+   jsonb: token_hash,
    expires_at e revoked são a fonte da verdade no banco (é nelas que
    as funções RPC do portal público conferem o link). Na leitura, as
    colunas vencem o jsonb; na escrita, sobem espelhadas a partir do
    item. O token PURO nunca passa por aqui — só o hash. */
-function approvalRow(item, userId, now) {
+function tokenRow(item, userId, now) {
   return {
     id: item.id,
     user_id: userId,
@@ -75,7 +76,7 @@ function approvalRow(item, userId, now) {
   }
 }
 
-function approvalFromRow(row) {
+function tokenFromRow(row) {
   return {
     ...(row.data || {}),
     id: row.id,
@@ -88,13 +89,13 @@ function approvalFromRow(row) {
 export async function pullAll(supabase) {
   const result = {}
   for (const table of COLLECTIONS) {
-    if (table === 'approvals') {
+    if (table === 'approvals' || table === 'briefings') {
       const { data, error } = await supabase
         .from(table)
         .select('id, data, token_hash, expires_at, revoked, updated_at')
         .order('updated_at', { ascending: false })
       if (error) throw error
-      result[table] = (data || []).map(approvalFromRow)
+      result[table] = (data || []).map(tokenFromRow)
       continue
     }
     const { data, error } = await supabase
@@ -113,8 +114,8 @@ export async function pushDiff(supabase, userId, previous, next) {
     if (upserts.length > 0) {
       const now = new Date().toISOString()
       const rows =
-        table === 'approvals'
-          ? upserts.map(item => approvalRow(item, userId, now))
+        table === 'approvals' || table === 'briefings'
+          ? upserts.map(item => tokenRow(item, userId, now))
           : upserts.map(item => ({ id: item.id, user_id: userId, data: item, updated_at: now }))
       const { error } = await supabase.from(table).upsert(rows, { onConflict: 'user_id,id' })
       if (error) throw error
@@ -144,5 +145,17 @@ export async function pullApprovals(supabase) {
     .select('id, data, token_hash, expires_at, revoked, updated_at')
     .order('updated_at', { ascending: false })
   if (error) throw error
-  return (data || []).map(approvalFromRow)
+  return (data || []).map(tokenFromRow)
+}
+
+/* Idem para briefings (v21): a resposta do cliente entra pela RPC
+   submit_briefing; reler a tabela como dono é como o Studio fica
+   sabendo (botão "Atualizar respostas" e abertura da tela). */
+export async function pullBriefings(supabase) {
+  const { data, error } = await supabase
+    .from('briefings')
+    .select('id, data, token_hash, expires_at, revoked, updated_at')
+    .order('updated_at', { ascending: false })
+  if (error) throw error
+  return (data || []).map(tokenFromRow)
 }
