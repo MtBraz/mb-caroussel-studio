@@ -4,6 +4,9 @@ import './Settings.css'
 import { riseItem, spotlightMove, staggerContainer, useFeedback } from './anim'
 import Import2027 from './Import2027'
 import InstallApp from './InstallApp'
+import { AI_MODEL, getAiKey, removeAiKey, setAiKey } from './ai'
+import ThemeToggle from './ThemeToggle'
+import { NotificationPermissionButton } from './Notifications'
 
 const CLIENTS_KEY = 'mb-carousel-clients'
 const PROJECTS_KEY = 'mb-carousel-projects'
@@ -14,14 +17,27 @@ const TEMPLATES_KEY = 'mb-carousel-templates'
 const APPROVALS_KEY = 'mb-carousel-approvals'
 const PROPOSALS_KEY = 'mb-carousel-proposals'
 const TRANSACTIONS_KEY = 'mb-carousel-transactions'
+const CONTRACTS_KEY = 'mb-carousel-contracts'
+const RECEIPTS_KEY = 'mb-carousel-receipts'
+const SUBSCRIPTIONS_KEY = 'mb-carousel-subscriptions'
+const TIMELOGS_KEY = 'mb-carousel-timelogs'
+const MANAGEMENT_KEY = 'mb-carousel-management'
+const BRIEFINGS_KEY = 'mb-carousel-briefings'
+const PACKAGES_KEY = 'mb-carousel-packages'
+const V20_KEYS = [CONTRACTS_KEY, RECEIPTS_KEY, SUBSCRIPTIONS_KEY, TIMELOGS_KEY, MANAGEMENT_KEY]
+const V21_KEYS = [BRIEFINGS_KEY, PACKAGES_KEY]
 const BACKUP_APP = 'mb-carousel-studio'
+// v10 (v21) inclui briefings/packages + estado das notificações
+// (lidas/dispensadas); briefings levam só o HASH do token, igual
+// aprovações. Backup antigo sem esses campos preserva os atuais.
+// v9 (v20) inclui contracts/receipts/subscriptions/timelogs/management;
 // v8 (v16) inclui transactions (financeiro); v7 proposals; v6 approvals;
 // v5 templates; v4 notas; v3 posts; v2 leads.
 // Backups antigos, sem o campo leads/posts/notes/templates/approvals/proposals/transactions,
 // continuam válidos: importar um deles NUNCA apaga os dados atuais
 // daquela lista. Approvals no backup levam só o HASH do token — o
 // token puro do link nunca existiu fora do link copiado.
-const BACKUP_VERSION = 8
+const BACKUP_VERSION = 10
 // O localStorage costuma caber ~5 MB por origem.
 const STORAGE_LIMIT_BYTES = 5 * 1024 * 1024
 
@@ -43,7 +59,7 @@ function formatBytes(bytes) {
 function storageUsage() {
   let chars = 0
   try {
-    for (const key of [CLIENTS_KEY, PROJECTS_KEY, LEADS_KEY, POSTS_KEY, NOTES_KEY, TEMPLATES_KEY, APPROVALS_KEY, PROPOSALS_KEY, TRANSACTIONS_KEY]) {
+    for (const key of [CLIENTS_KEY, PROJECTS_KEY, LEADS_KEY, POSTS_KEY, NOTES_KEY, TEMPLATES_KEY, APPROVALS_KEY, PROPOSALS_KEY, TRANSACTIONS_KEY, ...V20_KEYS, ...V21_KEYS]) {
       chars += key.length + (localStorage.getItem(key)?.length || 0)
     }
   } catch {
@@ -88,6 +104,11 @@ function validateBackup(data) {
   if (data.transactions !== undefined && (!Array.isArray(data.transactions) || !data.transactions.every(validItem))) {
     return 'Backup inválido: a lista de lançamentos do financeiro está quebrada.'
   }
+  for (const field of ['contracts', 'receipts', 'subscriptions', 'timelogs', 'management', 'briefings', 'packages']) {
+    if (data[field] !== undefined && (!Array.isArray(data[field]) || !data[field].every(validItem))) {
+      return `Backup inválido: a lista de ${field} está quebrada.`
+    }
+  }
   // Segurança: aprovação sem hash válido (ou com token puro) não entra.
   if (
     Array.isArray(data.approvals) &&
@@ -96,6 +117,20 @@ function validateBackup(data) {
     )
   ) {
     return 'Backup inválido: há aprovações sem a impressão digital (hash) do link.'
+  }
+  if (
+    Array.isArray(data.briefings) &&
+    data.briefings.some(
+      item => !/^[0-9a-f]{64}$/.test(item.tokenHash || '') || 'token' in item,
+    )
+  ) {
+    return 'Backup inválido: há briefings sem a impressão digital (hash) do link.'
+  }
+  if (
+    data.notificationState !== undefined &&
+    (typeof data.notificationState !== 'object' || data.notificationState === null)
+  ) {
+    return 'Backup inválido: o estado das notificações está quebrado.'
   }
   return ''
 }
@@ -150,7 +185,7 @@ async function processAvatarFile(file) {
   }
 }
 
-function Settings({ clients, projects, leads, posts, notes, templates, approvals = [], proposals = [], transactions = [], profile, email, onSaveProfile, onChangePassword, onSignOut, onImportData, onClearData, onChangePosts }) {
+function Settings({ clients, projects, leads, posts, notes, templates, approvals = [], proposals = [], transactions = [], contracts = [], receipts = [], subscriptions = [], timelogs = [], management = [], briefings = [], packages = [], notificationState = null, profile, email, onSaveProfile, onChangePassword, onSignOut, onImportData, onClearData, onChangePosts }) {
   const { toast } = useFeedback()
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -163,6 +198,10 @@ function Settings({ clients, projects, leads, posts, notes, templates, approvals
   const [savingProfile, setSavingProfile] = useState(false)
   const [processingPhoto, setProcessingPhoto] = useState(false)
   const [newPassword, setNewPassword] = useState('')
+  // IA opcional (v20): a chave vive SÓ no localStorage deste navegador
+  // ('mb-carousel-ai-key') — nunca entra em código, nuvem ou backup.
+  const [aiKeyDraft, setAiKeyDraft] = useState('')
+  const [aiKeySaved, setAiKeySaved] = useState(() => getAiKey().length >= 8)
   const [confirmPassword, setConfirmPassword] = useState('')
   const [changingPassword, setChangingPassword] = useState(false)
   const profileDirty =
@@ -233,6 +272,30 @@ function Settings({ clients, projects, leads, posts, notes, templates, approvals
     }
   }
 
+  function saveAiKey(event) {
+    event.preventDefault()
+    const clean = aiKeyDraft.trim()
+    if (clean.length < 8) {
+      setError('Cola a chave completa da sua IA antes de salvar (ela é longa, começa com sk-).')
+      return
+    }
+    if (!setAiKey(clean)) {
+      setError('Não consegui guardar a chave neste navegador. Nada foi alterado.')
+      return
+    }
+    setAiKeyDraft('')
+    setAiKeySaved(true)
+    setError('')
+    toast('Chave de IA salva só neste navegador. O Editor já usa sua chave, com o motor local de reserva.')
+  }
+
+  function deleteAiKey() {
+    removeAiKey()
+    setAiKeyDraft('')
+    setAiKeySaved(false)
+    toast('Chave de IA removida deste navegador. O Editor voltou pro motor local.')
+  }
+
   function exportBackup() {
     const backup = {
       app: BACKUP_APP,
@@ -247,6 +310,14 @@ function Settings({ clients, projects, leads, posts, notes, templates, approvals
       approvals: readArray(APPROVALS_KEY),
       proposals: readArray(PROPOSALS_KEY),
       transactions: readArray(TRANSACTIONS_KEY),
+      contracts: readArray(CONTRACTS_KEY),
+      receipts: readArray(RECEIPTS_KEY),
+      subscriptions: readArray(SUBSCRIPTIONS_KEY),
+      timelogs: readArray(TIMELOGS_KEY),
+      management: readArray(MANAGEMENT_KEY),
+      briefings: readArray(BRIEFINGS_KEY),
+      packages: readArray(PACKAGES_KEY),
+      notificationState: notificationState || { read: [], dismissed: [], notified: [] },
     }
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
@@ -261,7 +332,7 @@ function Settings({ clients, projects, leads, posts, notes, templates, approvals
     setError('')
     setMessage('')
     toast(
-      `Backup exportado: ${backup.clients.length} cliente(s), ${backup.projects.length} projeto(s), ${backup.leads.length} lead(s), ${backup.posts.length} post(s), ${backup.notes.length} nota(s), ${backup.templates.length} template(s), ${backup.approvals.length} aprovação(ões) e ${backup.proposals.length} proposta(s) e ${backup.transactions.length} lançamento(s) do financeiro. Guarde num lugar seguro.`, 
+      `Backup exportado: ${backup.clients.length} cliente(s), ${backup.projects.length} projeto(s), ${backup.leads.length} lead(s), ${backup.posts.length} post(s), ${backup.notes.length} nota(s), ${backup.templates.length} template(s), ${backup.approvals.length} aprovação(ões), ${backup.briefings.length} briefing(s), ${backup.proposals.length} proposta(s), ${backup.packages.length} pacote(s) e ${backup.transactions.length} lançamento(s) do financeiro, ${backup.contracts.length} contrato(s) e ${backup.receipts.length} recibo(s). A chave de IA NÃO entra no backup. Guarde num lugar seguro.`, 
     )
   }
 
@@ -296,6 +367,8 @@ function Settings({ clients, projects, leads, posts, notes, templates, approvals
         !Array.isArray(pending.approvals) ? 'aprovações' : null,
         !Array.isArray(pending.proposals) ? 'propostas' : null,
         !Array.isArray(pending.transactions) ? 'lançamentos do financeiro' : null,
+        !Array.isArray(pending.contracts) ? 'contratos e gestão' : null,
+        !Array.isArray(pending.briefings) ? 'briefings e pacotes' : null,
       ].filter(Boolean)
       const ok = window.confirm(
         preserved.length === 0
@@ -355,7 +428,18 @@ function Settings({ clients, projects, leads, posts, notes, templates, approvals
       : importMode === 'replace'
         ? pending.transactions
         : mergeById(transactions, pending.transactions)
-    const saved = onImportData(nextClients, nextProjects, nextLeads, nextPosts, nextNotes, nextTemplates, nextApprovals, nextProposals, nextTransactions)
+    // v20: backup antigo sem os campos preserva contratos/gestão atuais.
+    const extra = {}
+    for (const [field, current] of [['contracts', contracts], ['receipts', receipts], ['subscriptions', subscriptions], ['timelogs', timelogs], ['management', management], ['briefings', briefings], ['packages', packages]]) {
+      if (Array.isArray(pending[field])) {
+        extra[field] = importMode === 'replace' ? pending[field] : mergeById(current, pending[field])
+      }
+    }
+    // v21: estado das notificações — backup antigo sem o campo preserva.
+    if (pending.notificationState && typeof pending.notificationState === 'object') {
+      extra.notificationState = pending.notificationState
+    }
+    const saved = onImportData(nextClients, nextProjects, nextLeads, nextPosts, nextNotes, nextTemplates, nextApprovals, nextProposals, nextTransactions, extra)
     if (!saved) {
       setError(
         'O backup não coube no armazenamento deste navegador e nada foi alterado. ' +
@@ -777,6 +861,72 @@ function Settings({ clients, projects, leads, posts, notes, templates, approvals
             onChangePosts={onChangePosts}
             variant="card"
           />
+        </motion.div>
+
+        <motion.div className="settings-card spotlight" variants={riseItem} onMouseMove={spotlightMove}>
+          <div className="panel-title">IA (OPCIONAL)</div>
+          <p className="settings-note">
+            O botão <strong>✦ IA</strong> do Editor já funciona sem chave, no{' '}
+            <strong>motor local</strong> do Studio (bancos por nicho e pilar, sem custo e sem
+            sair do aparelho). Se você quiser respostas de uma IA de verdade, cole aqui a{' '}
+            <strong>sua própria chave</strong> compatível com a OpenAI (modelo {AI_MODEL}): o
+            painel tenta a API primeiro e, se ela falhar, cai pro motor local sem travar.
+          </p>
+          <p className="settings-note">
+            A chave fica <strong>só neste navegador</strong> (localStorage), nunca entra no
+            código, na nuvem nem no backup exportado. O uso é cobrado na sua conta da API, não
+            na do Studio. Em computador compartilhado, remova a chave ao terminar.
+          </p>
+          <p className="settings-note">
+            Status agora:{' '}
+            <strong>{aiKeySaved ? 'sua chave salva neste navegador' : 'motor local (sem chave)'}</strong>
+          </p>
+          <form onSubmit={saveAiKey}>
+            <label className="profile-field">
+              Sua chave de IA
+              <input
+                type="password"
+                value={aiKeyDraft}
+                autoComplete="off"
+                placeholder={aiKeySaved ? 'Cola uma nova pra substituir a atual' : 'sk-...'}
+                onChange={event => setAiKeyDraft(event.target.value)}
+              />
+            </label>
+            <motion.button
+              type="submit"
+              className="primary-button full"
+              disabled={aiKeyDraft.trim().length < 8}
+              whileTap={{ scale: 0.98 }}
+            >
+              {aiKeySaved ? 'Substituir chave neste navegador' : 'Salvar chave neste navegador'}
+            </motion.button>
+          </form>
+          {aiKeySaved && (
+            <>
+              <div className="settings-divider" />
+              <button type="button" className="ghost-button danger full" onClick={deleteAiKey}>
+                Remover chave e voltar pro motor local
+              </button>
+            </>
+          )}
+        </motion.div>
+
+        <motion.div className="settings-card spotlight" variants={riseItem} onMouseMove={spotlightMove}>
+          <div className="panel-title">APARÊNCIA E NOTIFICAÇÕES</div>
+          <p className="settings-note">
+            <strong>Tema:</strong> claro (off-white) ou escuro (original). A escolha fica{' '}
+            <strong>neste aparelho</strong> — celular e PC podem ter temas diferentes. O preview
+            e o PNG dos slides não mudam: a peça do cliente continua a mesma.
+          </p>
+          <ThemeToggle />
+          <div className="settings-divider" />
+          <p className="settings-note">
+            <strong>Notificações:</strong> o sino lá em cima reúne follow-up vencendo, post do
+            dia, conta/assinatura vencendo, resposta de cliente (aprovação e briefing) e
+            contrato aguardando assinatura. Dispensar uma notificação é definitivo neste
+            aparelho — ela só volta se o evento mudar (ex.: follow-up remarcado).
+          </p>
+          <NotificationPermissionButton />
         </motion.div>
 
         <motion.div className="settings-card danger" variants={riseItem}>

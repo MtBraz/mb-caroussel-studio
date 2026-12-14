@@ -1,0 +1,303 @@
+/* ================================================================
+   TEMA CLARO (v21) — overrides sobre o tema escuro original.
+   ----------------------------------------------------------------
+   Estratégia: o tema escuro NÃO foi tocado. Com
+   data-theme="light" no <html> (botão sol/lua, escolha salva no
+   aparelho), as variáveis viram claras e as regras abaixo corrigem
+   as cores fixas dos módulos (texto secundário #c9c6bf, lima como
+   texto, fundos #111/#151515 do painel de IA etc.).
+   - Fundo off-white #F2F0EB, texto #0A0A0A, lima #D8FF3E continua
+     sendo o destaque (preenchimento, com texto preto em cima).
+   - Lima como TEXTO vira lima escuro #435C00 (contraste legível no
+     fundo claro); o lima vivo fica nos preenchimentos/bordas.
+   - NÃO muda: preview/exportação dos slides (SlidePreview e palcos
+     cinema/editorial/papel são a peça do cliente) nem os documentos
+     A4 de proposta/contrato/recibo (papel, já claros).
+   ================================================================ */
+
+html[data-theme="light"] {
+  --bg: #f2f0eb;
+  --surface: #f8f6f0;
+  --card: #ffffff;
+  --offwhite: #0a0a0a;
+  --mute: #5c5952;
+  --lima: #d8ff3e;
+  --border: #e0dccf;
+  --border-strong: #c9c4b4;
+  --danger: #c93a2e;
+  color-scheme: light;
+  color: #0a0a0a;
+  background: #f2f0eb;
+}
+
+html[data-theme="light"] body {
+  background: #f2f0eb;
+  color: #0a0a0a;
+}
+
+/* Cards brancos sobre o off-white ganham sombra suave pra descolar. */
+html[data-theme="light"] .stat-card,
+html[data-theme="light"] .settings-card,
+html[data-theme="light"] .client-card,
+html[data-theme="light"] .approval-card,
+html[data-theme="light"] .proposal-card,
+html[data-theme="light"] .contract-card,
+html[data-theme="light"] .note-card,
+html[data-theme="light"] .template-card,
+html[data-theme="light"] .lead-card,
+html[data-theme="light"] .prod-card {
+  box-shadow: 0 1px 2px rgba(20, 18, 14, 0.05), 0 10px 28px rgba(20, 18, 14, 0.06);
+}
+
+html[data-theme="light"] .sidebar,
+html[data-theme="light"] .mobile-nav,
+html[data-theme="light"] .mobile-more-sheet {
+  box-shadow: 0 12px 36px rgba(20, 18, 14, 0.1);
+}
+
+html[data-theme="light"] .topbar {
+  background: rgba(242, 240, 235, 0.88);
+}
+
+html[data-theme="light"] .toast {
+  box-shadow: 0 18px 44px rgba(20, 18, 14, 0.22);
+}
+
+/* Fundo var(--offwhite) vira preto no claro: texto em cima volta a
+   ser off-white (badge NOVA, avatar sem foto). */
+html[data-theme="light"] .approval-new-badge,
+html[data-theme="light"] .avatar,
+html[data-theme="light"] .top-avatar {
+  color: #f2f0eb;
+}
+
+/* Foco visível no claro: lima escuro em vez do lima vivo. */
+html[data-theme="light"] :focus-visible {
+  outline-color: #435c00;
+}
+
+/* Placeholders e controles nativos acompanham o tema. */
+html[data-theme="light"] input::placeholder,
+html[data-theme="light"] textarea::placeholder {
+  color: #8a8782;
+}
+
+html[data-theme="light"] select,
+html[data-theme="light"] input[type="date"],
+html[data-theme="light"] input[type="time"],
+html[data-theme="light"] input[type="month"] {
+  color-scheme: light;
+}
+
+/* Spotlight dos cards: brilho lima bem mais discreto no claro. */
+html[data-theme="light"] .spotlight::before {
+  background: radial-gradient(
+    320px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(160, 190, 0, 0.1),
+    transparent 65%
+  );
+}
+
+/* Barra de rolagem discreta no claro. */
+html[data-theme="light"] ::-webkit-scrollbar-thumb {
+  background: #c9c4b4;
+}
+
+/* ---------- Correções por módulo (cores fixas do escuro) ---------- */
+
+/* --- AiPanel.css --- */
+html[data-theme="light"] .ai-modal { background: #ffffff; border: 1px solid #c9c4b4; color: #0a0a0a; }
+html[data-theme="light"] .ai-eyebrow { color: #435c00; }
+html[data-theme="light"] .ai-header p { color: #5c5952; }
+html[data-theme="light"] .ai-engine { border: 1px solid #c9c4b4; color: #5c5952; }
+html[data-theme="light"] .ai-engine.is-api { color: #435c00; }
+html[data-theme="light"] .ai-close { border: 1px solid #c9c4b4; background: #ffffff; color: #0a0a0a; }
+html[data-theme="light"] .ai-close:hover { color: #435c00; }
+html[data-theme="light"] .ai-engine-note { color: #5c5952; }
+html[data-theme="light"] .ai-tool { border: 1px solid #ddd9cc; background: #ffffff; color: #0a0a0a; }
+html[data-theme="light"] .ai-tool:hover { border-color: #c9c4b4; }
+html[data-theme="light"] .ai-field { color: #5c5952; }
+html[data-theme="light"] .ai-field input, html[data-theme="light"] .ai-field select, html[data-theme="light"] .ai-field textarea { border: 1px solid #c9c4b4; background: rgba(10, 10, 10, 0.04); color: #0a0a0a; }
+html[data-theme="light"] .ai-hint { color: #5c5952; }
+html[data-theme="light"] .ai-ghost { border: 1px solid #c9c4b4; color: #0a0a0a; }
+html[data-theme="light"] .ai-ghost:hover { color: #435c00; }
+html[data-theme="light"] .ai-used { color: #5c5952; }
+html[data-theme="light"] .ai-notice { border: 1px dashed #c9c4b4; color: #0a0a0a; }
+html[data-theme="light"] .ai-result { border-top: 1px solid #ddd9cc; }
+html[data-theme="light"] .ai-result-head strong { color: #435c00; }
+html[data-theme="light"] .ai-result-head span { color: #5c5952; }
+html[data-theme="light"] .ai-slide-list li { border: 1px solid #ddd9cc; background: #ffffff; }
+html[data-theme="light"] .ai-slide-list small, html[data-theme="light"] .ai-patch small { color: #5c5952; }
+html[data-theme="light"] .ai-slide-list p, html[data-theme="light"] .ai-patch p { color: #3d3a34; }
+html[data-theme="light"] .ai-slide-list pre, html[data-theme="light"] .ai-text { color: #3d3a34; }
+html[data-theme="light"] .ai-text { border: 1px solid #ddd9cc; background: #ffffff; }
+html[data-theme="light"] .ai-changes, html[data-theme="light"] .ai-fixes { color: #5c5952; }
+html[data-theme="light"] .ai-lines li { border: 1px solid #ddd9cc; background: #ffffff; }
+html[data-theme="light"] .ai-chip { border: 1px solid #c9c4b4; color: #0a0a0a; }
+html[data-theme="light"] .ai-chip:hover { color: #435c00; }
+html[data-theme="light"] .ai-score > strong { color: #435c00; }
+html[data-theme="light"] .ai-score span { color: #5c5952; }
+html[data-theme="light"] .ai-reasons li { border: 1px solid #ddd9cc; background: #ffffff; }
+html[data-theme="light"] .ai-reason-head span { color: #5c5952; }
+html[data-theme="light"] .ai-reasons li.is-ok .ai-reason-head span { color: #435c00; }
+html[data-theme="light"] .ai-reasons p { color: #5c5952; }
+
+/* --- App.css --- */
+html[data-theme="light"] .nav-item { color: #3d3a34; }
+html[data-theme="light"] .nav-icon { color: #435c00; }
+html[data-theme="light"] .breadcrumb { color: #3d3a34; }
+html[data-theme="light"] .eyebrow { color: #435c00; }
+html[data-theme="light"] .ghost-button:hover:not(:disabled) { color: #435c00; }
+html[data-theme="light"] .text-button { color: #435c00; }
+html[data-theme="light"] .stat-label span { color: #435c00; }
+html[data-theme="light"] .project-row { color: #3d3a34; }
+html[data-theme="light"] .project-thumbnail { color: #435c00; }
+html[data-theme="light"] .project-status { color: #3d3a34; }
+html[data-theme="light"] .project-status.em-edicao { color: #435c00; }
+html[data-theme="light"] .project-template:hover { color: #435c00; }
+html[data-theme="light"] .empty-symbol { color: #435c00; }
+html[data-theme="light"] .sign-out:hover { color: #435c00; }
+html[data-theme="light"] .mobile-nav-item.active { color: #435c00; }
+html[data-theme="light"] .mobile-more-item.active { color: #435c00; }
+
+/* --- Approvals.css --- */
+html[data-theme="light"] .approval-chip.is-aguardando { color: #8a6100; }
+html[data-theme="light"] .approval-error { color: #b3261e; }
+
+/* --- Calendar.css --- */
+html[data-theme="light"] .cal-filters input, html[data-theme="light"] .cal-filters select, html[data-theme="light"] .cal-field input, html[data-theme="light"] .cal-field select, html[data-theme="light"] .cal-field textarea { color-scheme: light; }
+html[data-theme="light"] .cal-day.today .cal-day-number { color: #435c00; }
+
+/* --- Clients.css --- */
+html[data-theme="light"] .client-logo { color: #435c00; }
+html[data-theme="light"] .client-edit { color: #435c00; }
+html[data-theme="light"] .client-niche { color: #3d3a34; }
+html[data-theme="light"] .client-card-footer button { color: #3d3a34; }
+html[data-theme="light"] .client-card-footer button:hover { color: #435c00; }
+html[data-theme="light"] .clients-empty .empty-symbol { color: #435c00; }
+html[data-theme="light"] .form-section-title { color: #435c00; }
+html[data-theme="light"] .upload-button:hover { color: #435c00; }
+html[data-theme="light"] .form-field { color: #3d3a34; }
+html[data-theme="light"] .color-input span { color: #3d3a34; }
+html[data-theme="light"] .cancel-button { color: #3d3a34; }
+
+/* --- Contracts.css --- */
+html[data-theme="light"] .contract-legal-notice strong { color: #435c00; }
+html[data-theme="light"] .contract-metric-money { color: #435c00; }
+html[data-theme="light"] .contract-chip.is-enviado { color: #435c00; }
+html[data-theme="light"] .contract-action:hover:not(:disabled) { color: #435c00; }
+html[data-theme="light"] .contract-template-pick:hover { color: #435c00; }
+html[data-theme="light"] .contract-extenso em { color: #435c00; }
+html[data-theme="light"] .contract-status-button.active.is-enviado { color: #435c00; }
+html[data-theme="light"] .contract-preview-bar > span { color: #435c00; }
+
+/* --- Editor.css --- */
+html[data-theme="light"] .back-button { color: #435c00; }
+html[data-theme="light"] .editor-message { color: #435c00; }
+html[data-theme="light"] .editor-field { color: #3d3a34; }
+html[data-theme="light"] .panel-title span { color: #435c00; }
+html[data-theme="light"] .slide-thumb-number { color: #435c00; }
+html[data-theme="light"] .slider-field > span strong { color: #435c00; }
+html[data-theme="light"] .import-instructions code { color: #435c00; }
+html[data-theme="light"] .preview-compare-panel.is-bad .preview-compare-head, html[data-theme="light"] .preview-compare-panel.is-bad .preview-compare-item span { color: #c93a2e; }
+html[data-theme="light"] .preview-play.is-playing { color: #435c00; }
+html[data-theme="light"] .motion-panel { border: 1px solid var(--border,#ddd9cc); }
+
+/* --- Finance.css --- */
+html[data-theme="light"] .tx-period-nav button:hover { color: #435c00; }
+html[data-theme="light"] .is-received { color: #435c00; }
+html[data-theme="light"] .tx-change-good { color: #435c00 !important; }
+html[data-theme="light"] .tx-chip.is-recebido, html[data-theme="light"] .tx-chip.is-pago { color: #435c00; }
+html[data-theme="light"] .tx-action:hover { color: #435c00; }
+html[data-theme="light"] .tx-action.is-primary { color: #435c00; }
+
+/* --- GlobalSearch.css --- */
+html[data-theme="light"] .gsearch-icon { color: #435c00; }
+html[data-theme="light"] .gsearch-item-icon { color: #435c00; }
+html[data-theme="light"] .gsearch-item.active .gsearch-item-arrow { color: #435c00; }
+
+/* --- Identity.css --- */
+html[data-theme="light"] .identity-client-select { color: #3d3a34; }
+html[data-theme="light"] .identity-section-title { color: #435c00; }
+html[data-theme="light"] .identity-field { color: #3d3a34; }
+html[data-theme="light"] .identity-preview-title span { color: #435c00; }
+html[data-theme="light"] .identity-swatch { color: #3d3a34; }
+
+/* --- Import2027.css --- */
+html[data-theme="light"] .import2027-intro { color: #3d3a34; }
+html[data-theme="light"] .import2027-example span { color: #435c00; }
+html[data-theme="light"] .import2027-undo { color: #3d3a34; }
+
+/* --- Leads.css --- */
+html[data-theme="light"] .kanban-column { background: rgba(10, 10, 10, 0.03); }
+html[data-theme="light"] .kanban-header { color: #3d3a34; }
+html[data-theme="light"] .kanban-count { color: #435c00; }
+html[data-theme="light"] .lead-service { color: #3d3a34; }
+html[data-theme="light"] .lead-action { color: #3d3a34; }
+html[data-theme="light"] .lead-action:hover { color: #435c00; }
+html[data-theme="light"] .lead-converted { color: #435c00; }
+html[data-theme="light"] .lead-action.lead-proposal { color: #435c00; }
+
+/* --- Login.css --- */
+html[data-theme="light"] .login-eyebrow { color: #435c00; }
+html[data-theme="light"] .login-error { color: #b3261e; }
+html[data-theme="light"] .login-links button:hover { color: #435c00; }
+
+/* --- Management.css --- */
+html[data-theme="light"] .mgmt-in { color: #435c00; }
+html[data-theme="light"] .mgmt-status-chip.is-paid { color: #435c00; }
+html[data-theme="light"] .mgmt-action:hover { color: #435c00; }
+html[data-theme="light"] .mgmt-reserve-head strong { color: #435c00; }
+html[data-theme="light"] .mgmt-clock { color: #435c00; }
+html[data-theme="light"] .mgmt-rank-pos { color: #435c00; }
+html[data-theme="light"] .mgmt-receipt-total strong { color: #435c00; }
+
+/* --- Notes.css --- */
+html[data-theme="light"] .notes-quick-icon { color: #435c00; }
+html[data-theme="light"] .note-type { color: #435c00; }
+html[data-theme="light"] .note-pin.active { color: #435c00; }
+html[data-theme="light"] .note-body { color: #3d3a34; }
+html[data-theme="light"] .note-body a { color: #435c00; }
+html[data-theme="light"] .note-tag:hover { color: #435c00; }
+html[data-theme="light"] .note-convert { color: #435c00; }
+html[data-theme="light"] .note-convert.done:hover { color: #435c00; }
+html[data-theme="light"] .note-field { color: #3d3a34; }
+html[data-theme="light"] .note-pin-toggle { color: #3d3a34; }
+html[data-theme="light"] .note-body-head { color: #3d3a34; }
+
+/* --- PostModal.css --- */
+html[data-theme="light"] .post-check-suggestions button:hover { color: #435c00; }
+html[data-theme="light"] .post-open-carousel { color: #435c00; }
+
+/* --- Production.css --- */
+html[data-theme="light"] .prod-column { background: rgba(10, 10, 10, 0.03); }
+html[data-theme="light"] .prod-column-header { color: #3d3a34; }
+html[data-theme="light"] .prod-cta { color: #435c00; }
+html[data-theme="light"] .prod-card-when.today { color: #435c00; }
+html[data-theme="light"] .prod-move select { color-scheme: light; }
+html[data-theme="light"] .prod-open:hover { color: #435c00; }
+
+/* --- Proposals.css --- */
+html[data-theme="light"] .proposal-metric-money { color: #435c00; }
+html[data-theme="light"] .proposal-chip.is-enviada { color: #8a6100; }
+html[data-theme="light"] .proposal-converted { color: #435c00; }
+html[data-theme="light"] .proposal-preset.active { color: #435c00; }
+html[data-theme="light"] .proposal-item-num { color: #435c00; }
+html[data-theme="light"] .proposal-summary-total strong { color: #435c00; }
+html[data-theme="light"] .proposal-status-button.active.is-enviada { color: #8a6100; }
+
+/* --- PublicApproval.css --- */
+html[data-theme="light"] .public-approval-done.is-approved strong { color: #435c00; }
+html[data-theme="light"] .public-approval-choice.is-approve.selected strong { color: #435c00; }
+html[data-theme="light"] .public-approval .approval-error { color: #b3261e; }
+
+/* --- Settings.css --- */
+html[data-theme="light"] .profile-field input { background: rgba(10, 10, 10, 0.04); }
+
+/* --- Templates.css --- */
+html[data-theme="light"] .template-save-form label, html[data-theme="light"] .template-field { color: #3d3a34; }
+html[data-theme="light"] .template-strip-more { color: #435c00; }
+html[data-theme="light"] .template-badge { color: #435c00; }
+
+/* --- index.css --- */
+html[data-theme="light"] :root { color-scheme: light; }

@@ -1,0 +1,233 @@
+/* Página pública do briefing (v21) — cliente no celular, sem login.
+   Mobile-first, alvos ≥44px, inputs 16px, identidade MB.
+   Só variáveis: respeita o tema do aparelho de quem abre. */
+
+.public-briefing {
+  min-height: 100dvh;
+  background:
+    radial-gradient(560px 320px at 85% -60px, rgba(216, 255, 62, 0.14), transparent 65%),
+    var(--bg);
+  color: var(--offwhite);
+  display: flex;
+  flex-direction: column;
+}
+
+.public-briefing-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.public-briefing-top img {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+
+.public-briefing-top strong {
+  display: block;
+  font-family: var(--font-title);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+}
+
+.public-briefing-top small {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  color: var(--mute);
+}
+
+.public-briefing-main {
+  flex: 1;
+  width: min(760px, 100%);
+  margin: 0 auto;
+  padding: 28px 18px 48px;
+  display: grid;
+  gap: 26px;
+  align-content: start;
+  min-width: 0;
+}
+
+.public-briefing-state,
+.public-briefing-done {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  padding-top: 8dvh;
+}
+
+.public-briefing-state h1,
+.public-briefing-done h1,
+.public-briefing-heading h1 {
+  font-size: clamp(23px, 7vw, 36px);
+  overflow-wrap: anywhere;
+}
+
+.public-briefing-state p,
+.public-briefing-done p,
+.public-briefing-heading p {
+  color: var(--mute);
+  font-size: 16px;
+  line-height: 1.6;
+  max-width: 58ch;
+}
+
+.public-briefing-heading {
+  display: grid;
+  gap: 10px;
+}
+
+.public-briefing-progress {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.public-briefing-progress span {
+  display: block;
+  height: 100%;
+  background: var(--lima);
+  border-radius: 999px;
+  transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.public-briefing-progress-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+
+.public-briefing-form {
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+}
+
+.public-briefing-field {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.public-briefing-question {
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.public-briefing-num {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--mute);
+  margin-right: 8px;
+}
+
+.public-briefing-required {
+  color: var(--danger);
+}
+
+.public-briefing-field input,
+.public-briefing-field textarea {
+  width: 100%;
+  min-height: 52px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--offwhite);
+  padding: 14px 16px;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.public-briefing-field textarea {
+  resize: vertical;
+}
+
+.public-briefing-field input:focus,
+.public-briefing-field textarea:focus {
+  outline: 2px solid var(--lima);
+  outline-offset: 1px;
+  border-color: var(--lima);
+}
+
+.public-briefing-field.has-error input,
+.public-briefing-field.has-error textarea {
+  border-color: var(--danger);
+}
+
+.public-briefing-field-error {
+  color: var(--danger);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.public-briefing-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.public-briefing-option {
+  min-height: 48px;
+  padding: 11px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--card);
+  color: var(--offwhite);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+
+.public-briefing-option:active {
+  transform: scale(0.98);
+}
+
+.public-briefing-option.selected {
+  background: var(--lima);
+  border-color: var(--lima);
+  color: #0a0a0a;
+}
+
+.public-briefing-error {
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  background: rgba(255, 107, 94, 0.1);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-weight: 600;
+}
+
+.public-briefing-submit {
+  min-height: 56px;
+  font-size: 16px;
+  justify-content: center;
+}
+
+.public-briefing-note {
+  color: var(--mute);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.public-briefing-footer {
+  padding: 18px 20px calc(18px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  color: var(--mute);
+  text-align: center;
+}

@@ -1,0 +1,40 @@
+/* Botão de tema (v21) — usa as variáveis, então já nasce nos 2 temas. */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--offwhite);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.theme-toggle:hover {
+  border-color: var(--lima);
+}
+
+.theme-toggle:active {
+  transform: scale(0.97);
+}
+
+.theme-toggle span[aria-hidden] {
+  font-size: 16px;
+  line-height: 1;
+}
+
+@media (max-width: 560px) {
+  .theme-toggle {
+    padding: 0 11px;
+  }
+  .theme-toggle-label {
+    display: none;
+  }
+}
