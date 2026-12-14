@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import './Notifications.css'
 import { useFeedback } from './anim'
@@ -106,6 +107,7 @@ export function NotificationBell({ notifications, state, onMarkRead, onMarkAllRe
         {unread > 0 && <span className="notif-badge">{unread > 9 ? '9+' : unread}</span>}
       </button>
 
+      {createPortal(
       <AnimatePresence>
         {open && (
           <motion.div
@@ -184,7 +186,9 @@ export function NotificationBell({ notifications, state, onMarkRead, onMarkAllRe
             </motion.div>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body,
+      )}
     </>
   )
 }

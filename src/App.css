@@ -1380,3 +1380,69 @@ img, video, canvas, svg { max-width: 100%; }
     font-family: var(--font-body);
   }
 }
+
+/* fix topbar mobile (relógio): nada cortado, nada oval, avatar inteiro.
+   Causa do estouro no iPhone: botões sem flex-shrink encolhiam em oval
+   e o conjunto empurrava o avatar pra fora da tela. */
+@media (max-width: 820px) {
+  .topbar {
+    gap: 10px;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .breadcrumb {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .topbar-right {
+    flex: 0 0 auto;
+    margin-left: auto;
+    gap: 8px;
+    min-width: 0;
+  }
+  .topbar-right > * {
+    flex-shrink: 0;
+  }
+  .topbar .topbar-search,
+  .topbar .theme-toggle,
+  .topbar .notif-bell {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 44px;
+  }
+  .topbar .theme-toggle-label {
+    display: none;
+  }
+  .topbar .top-avatar {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    margin-left: 2px;
+  }
+  .topbar .status-dot {
+    flex: 0 0 8px;
+  }
+}
+
+/* Telas estreitas: breadcrumb sai pra relógio + botões + avatar
+   caberem com respiro (390/360/320 sem corte nem rolagem lateral). */
+@media (max-width: 640px) {
+  .topbar .breadcrumb {
+    display: none;
+  }
+  .topbar {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+
+@media (max-width: 360px) {
+  .topbar-right { gap: 6px; }
+  .topbar { padding-left: 12px; padding-right: 12px; }
+}
