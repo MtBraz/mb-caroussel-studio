@@ -1,5 +1,6 @@
 import './SlidePreview.css'
 import { fontStack, resolveIdentity } from './identity'
+import { cinemaOf, papelItems, papelOf } from './cinema'
 
 /* Miniatura fiel de slide (v13): usada na Biblioteca de templates e na
    prévia ao vivo da Identidade visual. Desenha com a identidade resolvida
@@ -61,6 +62,8 @@ function SlidePreview({ slide, client, identity, index = 0, total = 1, className
   const text = resolved.text || (luminance(background) > 0.35 ? '#0A0A0A' : '#F2F0EB')
   const muted = `color-mix(in srgb, ${text} 66%, transparent)`
   const layout = slide?.layout || 'padrao'
+  const cinema = cinemaOf(slide)
+  const papel = papelOf(slide)
   const signature = client?.instagram?.trim() || client?.name || 'MB Design'
   const image = slide?.image && slide?.imageMode && slide.imageMode !== 'none' ? slide.image : ''
 
@@ -76,12 +79,108 @@ function SlidePreview({ slide, client, identity, index = 0, total = 1, className
       }}
       aria-hidden="true"
     >
-      {image && slide.imageMode === 'background' && (
+      {layout !== 'cinema' && image && slide.imageMode === 'background' && (
         <>
           <img className="mini-slide-bg" src={image} alt="" />
           <span className="mini-slide-shade" />
         </>
       )}
+      {layout === 'papel' ? (
+        <div className={`mini-papel ${papel.grid ? 'has-grid' : ''}`}>
+          <div className="mini-papel-top">
+            {papel.pagePill ? <span className="mini-papel-pill">{String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}</span> : <span />}
+            <span>{client?.instagram?.trim() || ''}</span>
+          </div>
+          {slide?.kicker?.trim() && <div className="mini-papel-eyebrow">{slide.kicker}</div>}
+          <div className="mini-papel-title">{renderTitle(slide?.title, accent)}</div>
+          <div className={`mini-papel-list ${papel.variant === 'chat' ? 'is-chat' : ''}`}>
+            {papelItems(papel.items).slice(0, 6).map((item, i) => {
+              if (papel.variant === 'ranking') return (
+                <div key={i} className="mini-papel-row" style={i === 0 ? { background: accent } : undefined}>
+                  <strong>{String(i + 1).padStart(2, '0')}</strong><span>{item.label}</span>{item.value && <b>{item.value}</b>}
+                </div>)
+              if (papel.variant === 'etapas') return (
+                <div key={i} className={`mini-papel-row ${item.checked ? 'is-done' : ''}`}>
+                  <span className="mini-papel-dot" style={item.checked ? { background: accent } : undefined}>{item.checked ? '✓' : i + 1}</span><span>{item.label}</span>
+                </div>)
+              if (papel.variant === 'timeline') return (
+                <div key={i} className="mini-papel-time">
+                  <span>{item.value ? item.label : ''}</span><i style={{ background: accent }} /><span>{item.value || item.label}</span>
+                </div>)
+              return (
+                <div key={i} className={`mini-papel-bubble ${['eu', 'voce', 'você'].includes(item.who) ? 'mine' : ''}`} style={['eu', 'voce', 'você'].includes(item.who) ? { background: accent } : undefined}>{item.text}</div>)
+            })}
+          </div>
+          {cinema.charImage && <img className="mini-papel-object" src={cinema.charImage} alt="" style={{ width: `${cinema.charScale}%`, left: `${cinema.charX}%`, bottom: `${cinema.charY}%` }} />}
+        </div>
+      ) : layout === 'editorial' ? (
+        <div className="mini-editorial">
+          <div className="mini-editorial-top">
+            <span>{signature} // {(client?.niche || 'conteúdo').toLowerCase()}</span>
+            <span style={{ color: accent }}>✳</span>
+          </div>
+          {slide?.kicker?.trim() && <span className="mini-editorial-pill" style={{ background: accent }}>{slide.kicker}</span>}
+          <div className="mini-editorial-title">{renderTitle(slide?.title?.toLowerCase(), accent)}</div>
+          {slide?.body?.trim() && <p className="mini-editorial-body">{slide.body}</p>}
+          <div className="mini-editorial-proof">
+            {slide?.image ? <img src={slide.image} alt="" /> : <span>PRINT DE PROVA AQUI</span>}
+          </div>
+          <div className="mini-editorial-footer"><strong>{signature}</strong><span>{String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}</span></div>
+        </div>
+      ) : layout === 'cinema' ? (
+        <div className="mini-cinema">
+          {image && (
+            <img
+              className="mini-cinema-bg"
+              src={image}
+              alt=""
+              style={{ objectPosition: `${cinema.bgX}% ${slide.imageFocalY ?? 50}%`, transform: `scale(${cinema.bgZoom / 100})` }}
+            />
+          )}
+          <span className="mini-slide-shade" />
+          {cinema.glow > 0 && (
+            <span
+              className="mini-cinema-glow"
+              style={{ left: `${cinema.charX}%`, background: `radial-gradient(circle, ${accent}66 0%, transparent 68%)`, opacity: cinema.glow / 100 }}
+            />
+          )}
+          <div
+            className={`mini-cinema-title is-${cinema.titleStyle}`}
+            style={{ top: `${cinema.titleY}%`, fontSize: `${15.5 * (cinema.titleSize / 100)}cqw`, textAlign: cinema.titleAlign, '--mini-accent': accent }}
+          >
+            {renderTitle(slide?.title, accent)}
+          </div>
+          {cinema.charImage && (
+            <img
+              className="mini-cinema-char"
+              src={cinema.charImage}
+              alt=""
+              style={{ width: `${cinema.charScale}%`, left: `${cinema.charX}%`, bottom: `${cinema.charY}%` }}
+            />
+          )}
+          {cinema.scriptWord.trim() && (
+            <div className="mini-cinema-script" style={{ top: `${cinema.scriptY}%`, fontSize: `${14 * (cinema.scriptSize / 100)}cqw`, color: accent }}>
+              {cinema.scriptWord}
+            </div>
+          )}
+          <div className="mini-cinema-bottom">
+            {cinema.subtitle.trim() && <div className="mini-cinema-subtitle">{cinema.subtitle}</div>}
+            {slide?.body?.trim() && <p>{slide.body}</p>}
+          </div>
+          {cinema.vignette > 0 && (
+            <span className="mini-cinema-vignette" style={{ background: `radial-gradient(ellipse at center, transparent 42%, rgba(0,0,0,${((cinema.vignette / 100) * 0.82).toFixed(3)}) 100%)` }} />
+          )}
+          {cinema.frame && (
+            <div className="mini-cinema-frame">
+              <span>{signature}</span>
+              <span>{String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}</span>
+            </div>
+          )}
+          {cinema.swipe && index < total - 1 && <div className="mini-cinema-swipe">arrasta pro lado →</div>}
+          <span className="mini-cinema-progress"><i style={{ background: accent, width: `${((index + 1) / Math.max(total, 1)) * 100}%` }} /></span>
+        </div>
+      ) : (
+        <>
       <span className="mini-slide-bar" style={{ background: accent }} />
       <div className="mini-slide-inner">
         {slide?.kicker?.trim() && (
@@ -158,6 +257,8 @@ function SlidePreview({ slide, client, identity, index = 0, total = 1, className
           <i style={{ background: accent, width: `${((index + 1) / Math.max(total, 1)) * 100}%` }} />
         </span>
       </div>
+        </>
+      )}
     </div>
   )
 }

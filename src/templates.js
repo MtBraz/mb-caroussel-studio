@@ -1,3 +1,5 @@
+import { blankCinema, blankPapel } from './cinema.js'
+
 /* Biblioteca de templates (v13).
    Template do usuário: id, name, description, category, caption,
    clientId (cliente de origem, só sugestão ao aplicar), sourceProjectId,
@@ -38,6 +40,8 @@ function slide(id, type, kicker, title, body, extra = {}) {
     imageMode: 'none',
     imageDarken: 55,
     imageFocalY: 50,
+    cinema: blankCinema(),
+    papel: blankPapel(),
     ...extra,
   }
 }
@@ -142,6 +146,84 @@ export const SYSTEM_TEMPLATES = [
       slide('sys-card-4', 'CTA', 'SALVA PRA DEPOIS', 'Comenta *IDEIA*', 'Te mando a lista completa de prompts no direct.'),
     ],
   },
+  {
+    id: 'sistema-capa-cinema',
+    system: true,
+    name: 'Capa Cinema',
+    description: 'Capa cinematográfica em camadas: fundo cheio, título gigante atrás do personagem recortado, palavra script na frente e moldura editorial. Suba o fundo e o PNG transparente do personagem.',
+    category: 'Capa',
+    caption: '',
+    slides: [
+      slide('sys-cinema-1', 'Capa', 'BRANDING + IA', 'PARE DE PARECER *GENÉRICO*', 'Uma linha de apoio curta e direta.', {
+        layout: 'cinema',
+        imageMode: 'background',
+        imageDarken: 42,
+        cinema: blankCinema({
+          scriptWord: 'assinado',
+          subtitle: 'Design com direção, não com molde',
+          titleY: 11,
+          scriptY: 66,
+        }),
+      }),
+      slide('sys-cinema-2', 'Conteúdo', '01 — O PONTO', 'Um ponto por slide', 'Desenvolva a ideia com prova real: número medido, caso seu ou passo utilizável.'),
+      slide('sys-cinema-3', 'Conteúdo', '02 — A PROVA', 'Mostre, não só *afirme*', 'Um exemplo concreto vale mais que três adjetivos.'),
+      slide('sys-cinema-4', 'CTA', 'SALVA PRA DEPOIS', 'Comenta a *palavra-chave*', 'Diga exatamente o que a pessoa recebe no direct ao comentar.'),
+    ],
+  },
+  {
+    id: 'sistema-editorial-claro',
+    system: true,
+    name: 'Editorial Claro',
+    description: 'Capa foto cheia com título em duas fontes, internos creme com selo inclinado e print de prova grande, CTA sobre foto com lista numerada. Cores do cliente.',
+    category: 'Estrutura',
+    caption: '',
+    slides: [
+      slide('sys-ed-1', 'Capa', 'BRANDING + IA', 'coisas legais que criei com *IA*', 'Foto cheia de fundo, título enorme e assinatura — troque pelos seus.', {
+        layout: 'cinema', imageMode: 'background', imageDarken: 38,
+        cinema: blankCinema({ scriptWord: 'arrasta →', subtitle: 'comenta aqui embaixo depois', titleStyle: 'solido', titleY: 14, scriptY: 78 }),
+      }),
+      slide('sys-ed-2', 'Conteúdo', '01 · PROCESSO', 'o bastidor que ninguém *mostra*', 'Texto curto ao lado da prova: o que foi feito, em quanto tempo, com qual ferramenta.', {
+        layout: 'editorial', imageMode: 'panel',
+      }),
+      slide('sys-ed-3', 'Conteúdo', '02 · PROVA', 'print real, sem *maquiagem*', 'Suba o print de tela no modo Destaque — prova real vale mais que promessa.', {
+        layout: 'editorial', imageMode: 'panel',
+      }),
+      slide('sys-ed-4', 'CTA', 'SALVA PRA DEPOIS', 'quer o passo a passo?', '1. Comenta a palavra-chave\n2. Recebe no direct\n3. Aplica hoje', {
+        layout: 'cinema', imageMode: 'background', imageDarken: 48,
+        cinema: blankCinema({ scriptWord: '', subtitle: 'comenta aqui embaixo', titleY: 16 }),
+      }),
+    ],
+  },
+  {
+    id: 'sistema-papel',
+    system: true,
+    name: 'Papel (caderno)',
+    description: 'Sistema caderno creme: grade fina, pill de paginação, eyebrow espaçado, ranking com nota, etapas em pills, timeline e objeto 3D sangrando na borda. Cores do cliente.',
+    category: 'Estrutura',
+    caption: '',
+    slides: [
+      slide('sys-papel-1', 'Capa', '01 · O SEU ESTILO', 'seu feed tem *assinatura*?', 'Conversa de abertura no card de chat — troque pelas suas falas.', {
+        layout: 'papel',
+        papel: blankPapel({ variant: 'chat', items: 'cliente: meu feed parece igual ao de todo mundo\neu: é falta de sistema, não de talento\nia: bora montar o seu?' }),
+      }),
+      slide('sys-papel-2', 'Conteúdo', '02 · RANKING', 'o que mais pesa na *primeira* impressão', '', {
+        layout: 'papel',
+        papel: blankPapel({ variant: 'ranking', items: 'Capa com assinatura | 88\nHierarquia grande | 76\nCor consistente | 69' }),
+      }),
+      slide('sys-papel-3', 'Conteúdo', '03 · PROCESSO', 'como funciona *comigo*', '', {
+        layout: 'papel',
+        papel: blankPapel({ variant: 'etapas', items: 'Briefing rápido\nDireção visual\n[x] Você dá o ok aqui\nProdução em lote' }),
+      }),
+      slide('sys-papel-4', 'Conteúdo', '04 · ROTINA', 'um dia de *produção*', '', {
+        layout: 'papel',
+        papel: blankPapel({ variant: 'timeline', items: '09:00 | Roteiros da semana\n10:30 | Capas e layouts\n14:00 | Revisão e ajustes\n16:00 | Agendamento' }),
+      }),
+      slide('sys-papel-5', 'CTA', 'SALVA PRA DEPOIS', 'BORA MONTAR O *SEU*?', 'Objeto 3D recortado embaixo (PNG transparente) + comenta a palavra-chave.', {
+        layout: 'cinema', imageMode: 'background', imageDarken: 30,
+        cinema: blankCinema({ scriptWord: 'comenta aí', subtitle: 'te mando o passo a passo no direct', titleY: 12, charScale: 95, charY: -8 }),
+      }),
+    ],
+  },
 ]
 
 const LAYOUT_LABELS = {
@@ -150,6 +232,9 @@ const LAYOUT_LABELS = {
   checklist: 'Checklist',
   card: 'Card copia e cola',
   passo: 'Passo numerado',
+  cinema: 'Cinema',
+  editorial: 'Editorial claro',
+  papel: 'Papel',
 }
 
 export function templateLayoutLabels(template) {

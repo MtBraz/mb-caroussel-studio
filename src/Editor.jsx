@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import './Editor.css'
 import { riseItem, staggerContainer, useFeedback } from './anim'
 import { fontStack, resolveIdentity } from './identity'
+import { blankCinema, blankPapel, cinemaOf, papelItems, papelOf } from './cinema'
 
 const SLIDE_TYPES = ['Capa', 'Conteúdo', 'CTA']
 const STATUSES = ['Rascunho', 'Em edição', 'Concluído']
@@ -17,6 +18,9 @@ const LAYOUTS = [
   { value: 'checklist', label: 'Checklist' },
   { value: 'card', label: 'Card copia e cola' },
   { value: 'passo', label: 'Passo numerado' },
+  { value: 'cinema', label: 'Cinema (capa em camadas)' },
+  { value: 'editorial', label: 'Editorial claro (prova)' },
+  { value: 'papel', label: 'Papel (caderno)' },
 ]
 
 const EXPORT_WIDTH = 1080
@@ -177,6 +181,33 @@ function renderTitle(text, accent) {
   ))
 }
 
+// Título Editorial: sans pesada caixa baixa + *palavra* serifada itálica.
+function renderPapelTitle(title, accent) {
+  const parts = String(title || 'Título do slide').split(/(\*[^*]+\*)/g).filter(Boolean)
+  return parts.map((part, i) =>
+    part.startsWith('*') && part.endsWith('*') ? (
+      <span key={i} className="papel-title-accent" style={{ color: accent }}>{part.slice(1, -1)}</span>
+    ) : (
+      <span key={i}>{part}</span>
+    ),
+  )
+}
+
+function renderEditorialTitle(text, accent) {
+  const tokens = titleTokens(text)
+  if (tokens.length === 0) return 'Sem título'
+  return tokens.map((token, index) => (
+    <span key={index}>
+      {index > 0 ? ' ' : ''}
+      {token.highlight ? (
+        <em className="editorial-serif" style={{ color: accent }}>{token.word.toLowerCase()}</em>
+      ) : (
+        token.word.toLowerCase()
+      )}
+    </span>
+  ))
+}
+
 /* ------------------------------------------------------------------ */
 /* Parser de roteiro colado                                            */
 /* ------------------------------------------------------------------ */
@@ -203,6 +234,9 @@ function normalizeLayout(value) {
   if (clean.startsWith('checklist') || clean.startsWith('lista')) return 'checklist'
   if (clean.startsWith('card') || clean.startsWith('copia')) return 'card'
   if (clean.startsWith('passo') || clean.startsWith('numero')) return 'passo'
+  if (clean.startsWith('cinema') || clean.startsWith('capa cinema')) return 'cinema'
+  if (clean.startsWith('editorial') || clean.startsWith('claro') || clean.startsWith('prova')) return 'editorial'
+  if (['papel', 'caderno', 'ranking', 'etapas', 'timeline'].includes(clean)) return 'papel'
   return 'padrao'
 }
 
@@ -724,7 +758,8 @@ function slideImageMode(slide) {
 // conteúdo estruturado; a imagem continua valendo como Fundo com overlay.
 function effectiveImageMode(slide) {
   const mode = slideImageMode(slide)
-  if (mode === 'panel' && slideLayout(slide) !== 'padrao') return 'none'
+  if (slideLayout(slide) === 'cinema') return slide?.image ? 'background' : 'none'
+  if (mode === 'panel' && slideLayout(slide) !== 'padrao' && slideLayout(slide) !== 'editorial') return 'none'
   return mode
 }
 
@@ -970,13 +1005,628 @@ function drawLayoutContent(ctx, { slide, layout, x, y, width, height, accent, te
   }
 }
 
-function drawSlide(canvas, { slide, index, total, client, image, logoImage }) {
+/* ---- v19: exportação do layout Cinema (camadas de pôster) ---- */
+
+function drawCoverZoom(ctx, img, zoom, posX, posY) {
+  const scale =
+    Math.max(EXPORT_WIDTH / img.naturalWidth, EXPORT_HEIGHT / img.naturalHeight) * (zoom / 100)
+  const w = img.naturalWidth * scale
+  const h = img.naturalHeight * scale
+  const dx = ((EXPORT_WIDTH - w) * posX) / 100
+  const dy = ((EXPORT_HEIGHT - h) * posY) / 100
+  ctx.drawImage(img, dx, dy, w, h)
+}
+
+function drawCinema(ctx, { slide, index, total, client, image, charImage, identity }) {
+  const c = cinemaOf(slide)
+  const accent = identity.accent
+  const margin = 64
+
+  ctx.fillStyle = identity.background
+  ctx.fillRect(0, 0, EXPORT_WIDTH, EXPORT_HEIGHT)
+
+  // 1) Fundo cheio com zoom/posição + escurecimento
+  if (image) {
+    drawCoverZoom(ctx, image, c.bgZoom, c.bgX, slideFocalY(slide))
+    const darken = slideDarken(slide) / 100
+    const gradient = ctx.createLinearGradient(0, 0, 0, EXPORT_HEIGHT)
+    gradient.addColorStop(0, `rgba(0,0,0,${(darken * 0.55).toFixed(3)})`)
+    gradient.addColorStop(0.5, `rgba(0,0,0,${(darken * 0.35).toFixed(3)})`)
+    gradient.addColorStop(1, `rgba(0,0,0,${darken.toFixed(3)})`)
+    ctx.fillStyle = gradient
+    ctx.fillRect(0, 0, EXPORT_WIDTH, EXPORT_HEIGHT)
+  }
+
+  // 2) Brilho atrás do personagem (cor de destaque do cliente)
+  if (c.glow > 0) {
+    const gx = (EXPORT_WIDTH * c.charX) / 100
+    const gy = EXPORT_HEIGHT * 0.62
+    const radius = EXPORT_WIDTH * 0.62
+    const glow = ctx.createRadialGradient(gx, gy, 0, gx, gy, radius)
+    glow.addColorStop(0, hexToRgba(accent, (c.glow / 100) * 0.5))
+    glow.addColorStop(1, hexToRgba(accent, 0))
+    ctx.fillStyle = glow
+    ctx.fillRect(0, 0, EXPORT_WIDTH, EXPORT_HEIGHT)
+  }
+
+  // 3) Título gigante ATRÁS do personagem (Anton condensada)
+  const tokens = titleTokens(slide.title || '')
+  const maxWidth = EXPORT_WIDTH - margin * 2
+  let size = Math.round(168 * (c.titleSize / 100))
+  let wrapped = { lines: [], spaceWidth: 0 }
+  while (size > 44) {
+    ctx.font = `${size}px Anton, Archivo, sans-serif`
+    wrapped = wrapTitleTokens(ctx, tokens, maxWidth)
+    const widest = Math.max(
+      0,
+      ...wrapped.lines.map(line =>
+        line.reduce((sum, t) => sum + t.width, 0) + wrapped.spaceWidth * (line.length - 1),
+      ),
+    )
+    if (widest <= maxWidth && wrapped.lines.length <= 4) break
+    size -= 8
+  }
+  ctx.font = `${size}px Anton, Archivo, sans-serif`
+  const lineHeight = size * 0.98
+  let titleY = (EXPORT_HEIGHT * c.titleY) / 100 + size
+  const titleTop = titleY - size
+  for (const line of wrapped.lines) {
+    const lineWidth =
+      line.reduce((sum, t) => sum + t.width, 0) + wrapped.spaceWidth * (line.length - 1)
+    let x = c.titleAlign === 'left' ? margin : (EXPORT_WIDTH - lineWidth) / 2
+    for (const token of line) {
+      ctx.save()
+      ctx.shadowColor = 'rgba(0,0,0,0.55)'
+      ctx.shadowBlur = 26
+      ctx.shadowOffsetY = 10
+      if (token.highlight || c.titleStyle === 'destaque') {
+        ctx.fillStyle = accent
+        ctx.fillText(token.word, x, titleY)
+      } else if (c.titleStyle === 'contorno') {
+        ctx.shadowBlur = 0
+        ctx.strokeStyle = '#F2F0EB'
+        ctx.lineWidth = Math.max(2, size / 42)
+        ctx.strokeText(token.word, x, titleY)
+      } else if (c.titleStyle === 'metalico') {
+        const metal = ctx.createLinearGradient(0, titleY - size, 0, titleY)
+        metal.addColorStop(0, '#FFFFFF')
+        metal.addColorStop(0.45, '#E8E6DF')
+        metal.addColorStop(0.72, '#9B978C')
+        metal.addColorStop(1, '#F5F3EC')
+        ctx.fillStyle = metal
+        ctx.fillText(token.word, x, titleY)
+      } else {
+        ctx.fillStyle = '#F2F0EB'
+        ctx.fillText(token.word, x, titleY)
+      }
+      ctx.restore()
+      x += token.width + wrapped.spaceWidth
+    }
+    titleY += lineHeight
+  }
+
+  // Kicker pequeno acima do título
+  if (slide.kicker?.trim()) {
+    ctx.font = '600 30px "JetBrains Mono", monospace'
+    const kicker = slide.kicker.trim().toUpperCase()
+    ctx.fillStyle = accent
+    const kx =
+      c.titleAlign === 'left' ? margin : (EXPORT_WIDTH - ctx.measureText(kicker).width) / 2
+    ctx.fillText(kicker, kx, Math.max(122, titleTop - 34))
+  }
+
+  // 4) Personagem recortado NA FRENTE do título
+  if (charImage?.naturalWidth) {
+    const w = (EXPORT_WIDTH * c.charScale) / 100
+    const h = (w / charImage.naturalWidth) * charImage.naturalHeight
+    const x = (EXPORT_WIDTH * c.charX) / 100 - w / 2
+    const y = EXPORT_HEIGHT - (EXPORT_HEIGHT * c.charY) / 100 - h
+    ctx.save()
+    ctx.shadowColor = 'rgba(0,0,0,0.5)'
+    ctx.shadowBlur = 44
+    ctx.shadowOffsetY = 18
+    ctx.drawImage(charImage, x, y, w, h)
+    ctx.restore()
+  }
+
+  // 5) Palavra script manuscrita na frente de tudo
+  if (c.scriptWord.trim()) {
+    const scriptSize = Math.round(150 * (c.scriptSize / 100))
+    ctx.save()
+    ctx.translate(EXPORT_WIDTH / 2, (EXPORT_HEIGHT * c.scriptY) / 100)
+    ctx.rotate((-4 * Math.PI) / 180)
+    ctx.font = `700 ${scriptSize}px Caveat, cursive`
+    ctx.textAlign = 'center'
+    ctx.shadowColor = 'rgba(0,0,0,0.6)'
+    ctx.shadowBlur = 22
+    ctx.shadowOffsetY = 8
+    ctx.fillStyle = accent
+    ctx.fillText(c.scriptWord.trim(), 0, 0)
+    ctx.restore()
+    ctx.textAlign = 'left'
+  }
+
+  // 6) Subtítulo serifado elegante + corpo curto (sem estourar a largura)
+  {
+    const maxW = EXPORT_WIDTH - margin * 2
+    let cursorY = EXPORT_HEIGHT - 150
+    if (slide.body?.trim()) {
+      ctx.font = `400 38px ${identity.bodyFont}, Inter, sans-serif`
+      const lines = wrapText(ctx, slide.body.trim(), maxW).slice(0, 3)
+      ctx.fillStyle = 'rgba(242,240,235,0.88)'
+      ctx.textAlign = 'center'
+      lines.forEach((line, i) =>
+        ctx.fillText(line, EXPORT_WIDTH / 2, cursorY - (lines.length - 1 - i) * 52),
+      )
+      ctx.textAlign = 'left'
+      cursorY -= lines.length * 52 + 18
+    }
+    if (c.subtitle.trim()) {
+      let subSize = 74
+      ctx.font = `italic 600 ${subSize}px "Playfair Display", Georgia, serif`
+      while (subSize > 34 && ctx.measureText(c.subtitle.trim()).width > maxW) {
+        subSize -= 4
+        ctx.font = `italic 600 ${subSize}px "Playfair Display", Georgia, serif`
+      }
+      ctx.save()
+      ctx.textAlign = 'center'
+      ctx.shadowColor = 'rgba(0,0,0,0.65)'
+      ctx.shadowBlur = 20
+      ctx.fillStyle = '#F2F0EB'
+      ctx.fillText(c.subtitle.trim(), EXPORT_WIDTH / 2, cursorY)
+      ctx.restore()
+      ctx.textAlign = 'left'
+    }
+  }
+
+  // 7) Vinheta + grão de filme
+  if (c.vignette > 0) {
+    const v = ctx.createRadialGradient(
+      EXPORT_WIDTH / 2, EXPORT_HEIGHT / 2, EXPORT_HEIGHT * 0.32,
+      EXPORT_WIDTH / 2, EXPORT_HEIGHT / 2, EXPORT_HEIGHT * 0.78,
+    )
+    v.addColorStop(0, 'rgba(0,0,0,0)')
+    v.addColorStop(1, `rgba(0,0,0,${((c.vignette / 100) * 0.82).toFixed(3)})`)
+    ctx.fillStyle = v
+    ctx.fillRect(0, 0, EXPORT_WIDTH, EXPORT_HEIGHT)
+  }
+  if (c.grain > 0) {
+    // Grão determinístico (mesma exportação = mesmo grão)
+    let seed = 1234567
+    const rand = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648
+      return seed / 2147483648
+    }
+    const dots = Math.round((c.grain / 100) * 9000)
+    for (let i = 0; i < dots; i += 1) {
+      const alpha = 0.04 + rand() * 0.12
+      ctx.fillStyle = rand() > 0.5 ? `rgba(255,255,255,${alpha})` : `rgba(0,0,0,${alpha})`
+      ctx.fillRect(rand() * EXPORT_WIDTH, rand() * EXPORT_HEIGHT, 2, 2)
+    }
+  }
+
+  // 8) Moldura editorial: @ no topo, numeração e "arrasta pro lado"
+  const signature = client?.instagram?.trim() || client?.name || 'MB Design'
+  if (c.frame) {
+    ctx.font = '600 30px "JetBrains Mono", monospace'
+    ctx.fillStyle = 'rgba(242,240,235,0.92)'
+    ctx.fillText(signature, margin, 72)
+    const counter = `${String(index + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`
+    ctx.fillText(counter, EXPORT_WIDTH - margin - ctx.measureText(counter).width, 72)
+  }
+  if (c.swipe && index < total - 1) {
+    const label = 'arrasta pro lado →'
+    ctx.font = '600 32px Inter, sans-serif'
+    const w = ctx.measureText(label).width + 56
+    const x = EXPORT_WIDTH - margin - w
+    const y = EXPORT_HEIGHT - 104
+    ctx.fillStyle = 'rgba(10,10,10,0.55)'
+    ctx.beginPath()
+    ctx.roundRect(x, y, w, 58, 29)
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(242,240,235,0.4)'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.roundRect(x, y, w, 58, 29)
+    ctx.stroke()
+    ctx.fillStyle = '#F2F0EB'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(label, x + 28, y + 31)
+    ctx.textBaseline = 'alphabetic'
+  }
+  // Barra de progresso
+  const barY = EXPORT_HEIGHT - 34
+  ctx.fillStyle = 'rgba(242,240,235,0.25)'
+  ctx.fillRect(margin, barY, EXPORT_WIDTH - margin * 2, 7)
+  ctx.fillStyle = accent
+  ctx.fillRect(margin, barY, ((EXPORT_WIDTH - margin * 2) * (index + 1)) / total, 7)
+}
+
+/* ---- v19: layout Editorial Claro (interno claro + print de prova) ---- */
+function drawEditorial(ctx, { slide, index, total, client, image, identity }) {
+  const accent = identity.accent
+  const ink = '#141310'
+  const margin = 72
+  ctx.fillStyle = '#F2F0EB'
+  ctx.fillRect(0, 0, EXPORT_WIDTH, EXPORT_HEIGHT)
+
+  // Topo: @ // nicho + asterisco decorativo
+  const signature = client?.instagram?.trim() || client?.name || 'MB Design'
+  ctx.font = '600 30px "JetBrains Mono", monospace'
+  ctx.fillStyle = ink
+  ctx.fillText(`${signature} // ${(client?.niche || 'conteúdo').toLowerCase()}`, margin, 84)
+  ctx.save()
+  ctx.translate(EXPORT_WIDTH - margin - 34, 74)
+  ctx.rotate(0.35)
+  ctx.font = '120px Archivo, sans-serif'
+  ctx.fillStyle = accent
+  ctx.textAlign = 'center'
+  ctx.fillText('✳', 0, 42)
+  ctx.restore()
+  ctx.textAlign = 'left'
+
+  // Selo/pill de categoria inclinado (kicker)
+  let y = 168
+  if (slide.kicker?.trim()) {
+    const label = slide.kicker.trim().toUpperCase()
+    ctx.font = '700 30px Archivo, Inter, sans-serif'
+    const w = ctx.measureText(label).width + 52
+    ctx.save()
+    ctx.translate(margin + w / 2, y)
+    ctx.rotate((-3 * Math.PI) / 180)
+    ctx.fillStyle = accent
+    ctx.beginPath()
+    ctx.roundRect(-w / 2, -34, w, 68, 34)
+    ctx.fill()
+    ctx.fillStyle = textColorFor(accent)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(label, 0, 2)
+    ctx.restore()
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'alphabetic'
+    y += 92
+  }
+
+  // Título em duas fontes: sans pesada caixa baixa + *palavra* serifada itálica
+  const tokens = titleTokens(slide.title || '')
+  const maxWidth = EXPORT_WIDTH - margin * 2
+  const sansSize = 96
+  const serifSize = 112
+  const setFont = token =>
+    (ctx.font = token.highlight
+      ? `italic 600 ${serifSize}px "Playfair Display", Georgia, serif`
+      : `800 ${sansSize}px Archivo, Inter, sans-serif`)
+  const lines = []
+  let line = []
+  let lineWidth = 0
+  for (const token of tokens) {
+    const word = token.highlight ? token.word.toLowerCase() : token.word.toLowerCase()
+    setFont(token)
+    const w = ctx.measureText(word).width
+    const space = line.length ? 26 : 0
+    if (line.length && lineWidth + space + w > maxWidth) {
+      lines.push(line)
+      line = [{ ...token, word, width: w }]
+      lineWidth = w
+    } else {
+      line.push({ ...token, word, width: w })
+      lineWidth += space + w
+    }
+  }
+  if (line.length) lines.push(line)
+  y += 96
+  for (const row of lines.slice(0, 4)) {
+    let x = margin
+    for (const token of row) {
+      setFont(token)
+      ctx.fillStyle = token.highlight ? accent : ink
+      // destaque lima sobre creme precisa de contorno escuro sutil p/ leitura
+      if (token.highlight && luminance(accent) > 0.35) {
+        ctx.strokeStyle = 'rgba(20,19,16,0.55)'
+        ctx.lineWidth = 2
+        ctx.strokeText(token.word, x, y)
+      }
+      ctx.fillText(token.word, x, y)
+      x += token.width + 26
+    }
+    y += 112
+  }
+
+  // Texto curto (coluna estreita, respiro editorial)
+  if (slide.body?.trim()) {
+    ctx.font = `400 40px ${identity.bodyFont}, Inter, sans-serif`
+    ctx.fillStyle = 'rgba(20,19,16,0.72)'
+    y += 18
+    for (const row of wrapText(ctx, slide.body.trim(), maxWidth * 0.72).slice(0, 4)) {
+      ctx.fillText(row, margin, y)
+      y += 58
+    }
+  }
+
+  // Print de prova grande, cantos arredondados e sombra
+  const panelY = Math.max(y + 36, 760)
+  const panelHeight = EXPORT_HEIGHT - 170 - panelY
+  if (panelHeight >= 180) {
+    ctx.save()
+    ctx.shadowColor = 'rgba(20,19,16,0.35)'
+    ctx.shadowBlur = 44
+    ctx.shadowOffsetY = 22
+    ctx.fillStyle = '#FFFFFF'
+    ctx.beginPath()
+    ctx.roundRect(margin, panelY, maxWidth, panelHeight, 38)
+    ctx.fill()
+    ctx.restore()
+    if (image) {
+      ctx.save()
+      ctx.beginPath()
+      ctx.roundRect(margin, panelY, maxWidth, panelHeight, 38)
+      ctx.clip()
+      drawCover(ctx, image, margin, panelY, maxWidth, panelHeight, slideFocalY(slide))
+      ctx.restore()
+    } else {
+      ctx.strokeStyle = 'rgba(20,19,16,0.35)'
+      ctx.setLineDash([16, 14])
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.roundRect(margin + 18, panelY + 18, maxWidth - 36, panelHeight - 36, 28)
+      ctx.stroke()
+      ctx.setLineDash([])
+      ctx.font = '600 34px "JetBrains Mono", monospace'
+      ctx.fillStyle = 'rgba(20,19,16,0.55)'
+      ctx.textAlign = 'center'
+      ctx.fillText('PRINT DE PROVA AQUI', EXPORT_WIDTH / 2, panelY + panelHeight / 2)
+      ctx.textAlign = 'left'
+    }
+  }
+
+  // Rodapé + progresso
+  const footerY = EXPORT_HEIGHT - 96
+  ctx.font = `600 32px ${identity.bodyFont}, Inter, sans-serif`
+  ctx.fillStyle = ink
+  ctx.fillText(signature, margin, footerY)
+  ctx.font = '600 30px "JetBrains Mono", monospace'
+  ctx.fillStyle = 'rgba(20,19,16,0.6)'
+  const counter = `${String(index + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`
+  ctx.fillText(counter, EXPORT_WIDTH - margin - ctx.measureText(counter).width, footerY)
+  ctx.fillStyle = 'rgba(20,19,16,0.16)'
+  ctx.fillRect(margin, EXPORT_HEIGHT - 48, maxWidth, 8)
+  ctx.fillStyle = accent
+  ctx.fillRect(margin, EXPORT_HEIGHT - 48, (maxWidth * (index + 1)) / total, 8)
+}
+
+
+function drawPapel(ctx, { slide, index, total, client, charImage: charImg, identity }) {
+  const accent = identity?.accent || client?.primaryColor || '#D8FF3E'
+  const papel = papelOf(slide)
+  const cinema = cinemaOf(slide)
+  const ink = '#14120E'
+  const W = 1080
+  const H = 1350
+  ctx.fillStyle = '#F2F0EB'
+  ctx.fillRect(0, 0, W, H)
+  if (papel.grid) {
+    ctx.strokeStyle = 'rgba(20,18,14,0.09)'
+    ctx.lineWidth = 1.5
+    for (let x = 54; x < W; x += 54) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke() }
+    for (let y = 54; y < H; y += 54) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke() }
+  }
+  ctx.strokeStyle = 'rgba(20,18,14,0.16)'
+  ctx.lineWidth = 2
+  ctx.beginPath(); ctx.roundRect(26, 26, W - 52, H - 52, 44)
+  ctx.stroke()
+  ctx.textBaseline = 'middle'
+  if (papel.pagePill) {
+    const label = `${String(index + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`
+    ctx.font = '600 27px "JetBrains Mono", monospace'
+    const w = ctx.measureText(label).width + 52
+    ctx.fillStyle = '#0A0A0A'
+    ctx.beginPath(); ctx.roundRect(84, 76, w, 58, 29)
+    ctx.fill()
+    ctx.fillStyle = '#F2F0EB'
+    ctx.textAlign = 'left'
+    ctx.fillText(label, 110, 106)
+  }
+  const handle = client?.instagram || client?.handle || ''
+  if (handle) {
+    ctx.font = '600 27px "JetBrains Mono", monospace'
+    ctx.fillStyle = 'rgba(20,18,14,0.65)'
+    ctx.textAlign = 'right'
+    ctx.fillText(handle, W - 84, 106)
+  }
+  let y = 236
+  const kicker = (slide.kicker || '').trim()
+  if (kicker) {
+    ctx.font = '600 28px "JetBrains Mono", monospace'
+    ctx.fillStyle = 'rgba(20,18,14,0.6)'
+    ctx.textAlign = 'left'
+    ctx.fillText(kicker.toUpperCase().split('').join('\u2009'), 84, y)
+    y += 54
+  }
+  const words = (slide.title || 'Título do slide').split(/(\*[^*]+\*)/g).filter(Boolean)
+  ctx.font = '800 76px Archivo, Inter, sans-serif'
+  const titleLines = []
+  let line = []
+  let lineW = 0
+  words.forEach(part => {
+    const starred = part.startsWith('*') && part.endsWith('*')
+    const text = starred ? part.slice(1, -1) : part
+    text.split(/(\s+)/).filter(Boolean).forEach(token => {
+      const w = ctx.measureText(token).width
+      if (lineW + w > W - 168 && line.length) { titleLines.push(line); line = []; lineW = 0 }
+      line.push({ token, starred })
+      lineW += w
+    })
+  })
+  if (line.length) titleLines.push(line)
+  titleLines.slice(0, 3).forEach(tokens => {
+    let x = 84
+    tokens.forEach(({ token, starred }) => {
+      ctx.fillStyle = starred ? accent : ink
+      ctx.textAlign = 'left'
+      ctx.fillText(token, x, y + 38)
+      if (starred && token.trim()) {
+        ctx.strokeStyle = ink
+        ctx.lineWidth = 2
+        ctx.strokeText(token, x, y + 38)
+      }
+      x += ctx.measureText(token).width
+    })
+    y += 88
+  })
+  y += 26
+  const items = papelItems(papel.items).slice(0, 7)
+  ctx.font = '500 34px Inter, sans-serif'
+  if (papel.variant === 'ranking') {
+    items.forEach((item, i) => {
+      const top = y + i * 104
+      ctx.fillStyle = i === 0 ? accent : '#FFFFFF'
+      ctx.shadowColor = 'rgba(20,18,14,0.10)'
+      ctx.shadowBlur = 18
+      ctx.shadowOffsetY = 6
+      ctx.beginPath(); ctx.roundRect(84, top, W - 168, 84, 42)
+      ctx.fill()
+      ctx.shadowBlur = 0
+      ctx.shadowOffsetY = 0
+      ctx.fillStyle = '#0A0A0A'
+      ctx.font = '800 36px Archivo, Inter, sans-serif'
+      ctx.textAlign = 'left'
+      ctx.fillText(String(i + 1).padStart(2, '0'), 122, top + 44)
+      ctx.font = '600 36px Inter, sans-serif'
+      ctx.fillText(item.label, 196, top + 44)
+      if (item.value) {
+        ctx.font = '800 40px Archivo, Inter, sans-serif'
+        ctx.textAlign = 'right'
+        ctx.fillText(item.value, W - 128, top + 44)
+      }
+    })
+    y += items.length * 104 + 10
+  } else if (papel.variant === 'etapas') {
+    items.forEach((item, i) => {
+      const top = y + i * 104
+      ctx.fillStyle = item.checked ? '#0A0A0A' : '#FFFFFF'
+      ctx.shadowColor = 'rgba(20,18,14,0.10)'
+      ctx.shadowBlur = 18
+      ctx.shadowOffsetY = 6
+      ctx.beginPath(); ctx.roundRect(84, top, W - 168, 84, 42)
+      ctx.fill()
+      ctx.shadowBlur = 0
+      ctx.shadowOffsetY = 0
+      ctx.beginPath()
+      ctx.arc(138, top + 42, 26, 0, Math.PI * 2)
+      ctx.fillStyle = item.checked ? accent : 'rgba(20,18,14,0.08)'
+      ctx.fill()
+      ctx.fillStyle = '#0A0A0A'
+      ctx.font = '800 30px Archivo, Inter, sans-serif'
+      ctx.textAlign = 'center'
+      ctx.fillText(item.checked ? '✓' : String(i + 1), 138, top + 44)
+      ctx.font = '600 36px Inter, sans-serif'
+      ctx.fillStyle = item.checked ? '#F2F0EB' : ink
+      ctx.textAlign = 'left'
+      ctx.fillText(item.label, 192, top + 44)
+    })
+    y += items.length * 104 + 10
+  } else if (papel.variant === 'timeline') {
+    const lineX = 252
+    ctx.strokeStyle = 'rgba(20,18,14,0.22)'
+    ctx.lineWidth = 3
+    ctx.setLineDash([2, 10])
+    ctx.beginPath()
+    ctx.moveTo(lineX, y + 20)
+    ctx.lineTo(lineX, y + Math.max(0, items.length - 1) * 118 + 20)
+    ctx.stroke()
+    ctx.setLineDash([])
+    items.forEach((item, i) => {
+      const cy = y + i * 118 + 20
+      ctx.font = '700 34px "JetBrains Mono", monospace'
+      ctx.fillStyle = 'rgba(20,18,14,0.65)'
+      ctx.textAlign = 'right'
+      ctx.fillText(item.value ? item.label : '', lineX - 44, cy)
+      ctx.beginPath()
+      ctx.arc(lineX, cy, 15, 0, Math.PI * 2)
+      ctx.fillStyle = accent
+      ctx.fill()
+      ctx.lineWidth = 4
+      ctx.strokeStyle = '#0A0A0A'
+      ctx.stroke()
+      ctx.font = '600 38px Inter, sans-serif'
+      ctx.fillStyle = ink
+      ctx.textAlign = 'left'
+      ctx.fillText(item.value || item.label, lineX + 52, cy)
+    })
+    y += items.length * 118 + 10
+  } else {
+    const cardH = Math.min(760, 70 + items.length * 118)
+    ctx.fillStyle = '#FFFFFF'
+    ctx.shadowColor = 'rgba(20,18,14,0.12)'
+    ctx.shadowBlur = 30
+    ctx.shadowOffsetY = 12
+    ctx.beginPath(); ctx.roundRect(84, y, W - 168, cardH, 40)
+    ctx.fill()
+    ctx.shadowBlur = 0
+    ctx.shadowOffsetY = 0
+    let cy = y + 66
+    items.forEach(item => {
+      const mine = ['eu', 'voce', 'você'].includes(item.who)
+      ctx.font = '500 35px Inter, sans-serif'
+      const wrapped = wrapText(ctx, item.text, 600)
+      const bh = wrapped.length * 46 + 34
+      const bw = Math.min(680, Math.max(...wrapped.map(l => ctx.measureText(l).width)) + 56)
+      const bx = mine ? W - 84 - 36 - bw : 84 + 36
+      ctx.fillStyle = mine ? accent : 'rgba(20,18,14,0.07)'
+      ctx.beginPath(); ctx.roundRect(bx, cy - 24, bw, bh, 30)
+      ctx.fill()
+      ctx.fillStyle = ink
+      ctx.textAlign = 'left'
+      wrapped.forEach((l, li) => ctx.fillText(l, bx + 28, cy + 12 + li * 46))
+      cy += bh + 26
+    })
+    y += cardH + 10
+  }
+  const body = (slide.body || '').trim()
+  if (body) {
+    ctx.font = '500 36px Inter, sans-serif'
+    ctx.fillStyle = 'rgba(20,18,14,0.78)'
+    ctx.textAlign = 'left'
+    wrapText(ctx, body, W - 168).slice(0, 3).forEach((l, i) => ctx.fillText(l, 84, y + 44 + i * 50))
+  }
+  if (charImg) {
+    const baseW = (W * cinema.charScale) / 100
+    const baseH = (charImg.naturalHeight / charImg.naturalWidth) * baseW
+    const cx = (cinema.charX / 100) * W
+    const bottom = H - (cinema.charY / 100) * H
+    ctx.shadowColor = 'rgba(20,18,14,0.28)'
+    ctx.shadowBlur = 34
+    ctx.shadowOffsetY = 14
+    ctx.drawImage(charImg, cx - baseW / 2, bottom - baseH, baseW, baseH)
+    ctx.shadowBlur = 0
+    ctx.shadowOffsetY = 0
+  }
+  ctx.fillStyle = 'rgba(20,18,14,0.10)'
+  ctx.fillRect(84, H - 64, W - 168, 6)
+  ctx.fillStyle = accent
+  ctx.fillRect(84, H - 64, ((W - 168) * (index + 1)) / total, 6)
+}
+
+function drawSlide(canvas, { slide, index, total, client, image, charImage, logoImage }) {
   const ctx = canvas.getContext('2d')
   const identity = resolveIdentity(client)
   const background = identity.background
   const accent = identity.accent
   const mode = image ? effectiveImageMode(slide) : 'none'
   const layout = slideLayout(slide)
+  if (layout === 'cinema') {
+    drawCinema(ctx, { slide, index, total, client, image, charImage, identity })
+    return
+  }
+  if (layout === 'editorial') {
+    drawEditorial(ctx, { slide, index, total, client, image, identity })
+    return
+  }
+  if (layout === 'papel') {
+    drawPapel(ctx, { slide, index, total, client, charImage, identity })
+    return
+  }
   const isBackground = mode === 'background'
   const isPanel = mode === 'panel'
   // Cor de texto manual (v13) vale no fundo da marca; sobre foto de fundo
@@ -1170,10 +1820,35 @@ function drawSlide(canvas, { slide, index, total, client, image, logoImage }) {
 /* Editor                                                              */
 /* ------------------------------------------------------------------ */
 
+
+function CinemaSlider({ label, value, min, max, suffix = '', onChange }) {
+  return (
+    <label className="editor-field slider-field">
+      <span>
+        {label} <strong>{Math.round(value)}{suffix}</strong>
+      </span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step="1"
+        value={Math.round(value)}
+        onChange={event => onChange(Number(event.target.value))}
+      />
+    </label>
+  )
+}
+
 function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplate, onRequestApproval }) {
   const { toast, confetti } = useFeedback()
   const [selected, setSelected] = useState(0)
   const [exporting, setExporting] = useState(false)
+  const [motionOpen, setMotionOpen] = useState(false)
+  const [motionFormat, setMotionFormat] = useState('reel')
+  const [motionSecs, setMotionSecs] = useState(2.5)
+  const [motionProgress, setMotionProgress] = useState(0)
+  const [motionBusy, setMotionBusy] = useState(false)
+  const motionCancelRef = useRef(false)
   const [message, setMessage] = useState('')
   const [imageBusy, setImageBusy] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
@@ -1181,6 +1856,7 @@ function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplat
   const [importMode, setImportMode] = useState('replace')
   const [importMessage, setImportMessage] = useState('')
   const fileInputRef = useRef(null)
+  const charInputRef = useRef(null)
   const [playingPreview, setPlayingPreview] = useState(false)
   const [slideDirection, setSlideDirection] = useState(1)
   const [lastSlideIndex, setLastSlideIndex] = useState(0)
@@ -1227,6 +1903,55 @@ function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplat
         : 'rgba(242,240,235,0.66)'
   const darken = slide ? slideDarken(slide) / 100 : 0.55
   const focalY = slide ? slideFocalY(slide) : 50
+  const cinema = slide ? cinemaOf(slide) : cinemaOf(null)
+  const papel = slide ? papelOf(slide) : papelOf(null)
+  const cinemaDragRef = useRef(null)
+
+  // Arrastar no preview Cinema: personagem move X/Y, fundo move enquadramento.
+  function startCinemaDrag(kind, event) {
+    const stage = event.currentTarget.closest('.cinema-stage')
+    if (!stage || !slide) return
+    event.preventDefault()
+    const rect = stage.getBoundingClientRect()
+    cinemaDragRef.current = {
+      kind,
+      startX: event.clientX,
+      startY: event.clientY,
+      rect,
+      initial: cinemaOf(slide),
+      focalY: slideFocalY(slide),
+    }
+    const move = moveEvent => {
+      const drag = cinemaDragRef.current
+      if (!drag) return
+      const dx = ((moveEvent.clientX - drag.startX) / drag.rect.width) * 100
+      const dy = ((moveEvent.clientY - drag.startY) / drag.rect.height) * 100
+      if (drag.kind === 'char') {
+        patchSlide({
+          cinema: {
+            ...drag.initial,
+            charX: Math.min(100, Math.max(0, drag.initial.charX + dx)),
+            charY: Math.min(55, Math.max(-25, drag.initial.charY - dy)),
+          },
+        })
+      } else {
+        patchSlide({
+          imageFocalY: Math.min(100, Math.max(0, drag.focalY + dy)),
+          cinema: {
+            ...drag.initial,
+            bgX: Math.min(100, Math.max(0, drag.initial.bgX + dx)),
+          },
+        })
+      }
+    }
+    const up = () => {
+      cinemaDragRef.current = null
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
   const titleLength = plainTitle(slide?.title).length
   const titleSizeClass =
     titleLength > 72 ? 'is-xlong' : titleLength > 46 ? 'is-long' : ''
@@ -1262,6 +1987,8 @@ function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplat
       imageMode: 'none',
       imageDarken: 55,
       imageFocalY: 50,
+      cinema: blankCinema(),
+      papel: blankPapel(),
     }
   }
 
@@ -1284,6 +2011,17 @@ function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplat
     }
     if (nextLayout === 'passo' && !slide.stepNumber) {
       defaults.stepNumber = String(slideIndex + 1)
+    }
+    if (nextLayout === 'editorial' && slide.image) {
+      defaults.imageMode = 'panel'
+    }
+    if (nextLayout === 'papel') {
+      defaults.papel = papelOf(slide)
+    }
+    if (nextLayout === 'cinema') {
+      defaults.cinema = cinemaOf(slide)
+      if (slide.image) defaults.imageMode = 'background'
+      if (!slide.kicker) defaults.kicker = ''
     }
     patchSlide(defaults)
   }
@@ -1375,6 +2113,46 @@ function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplat
     setMessage(`Imagem removida do slide ${slideIndex + 1}.`)
   }
 
+  function patchCinema(changes) {
+    patchSlide({ cinema: { ...cinemaOf(slide), ...changes } })
+  }
+
+  function patchPapel(patch) {
+    patchSlide({ papel: { ...papelOf(slide), ...patch } })
+  }
+
+  async function handleCharFile(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !slide) return
+    setImageBusy(true)
+    setMessage('')
+    try {
+      const processed = await processImageFile(file)
+      const current = cinemaOf(slide)
+      const projected =
+        storageChars() - (current.charImage?.length || 0) + processed.dataUrl.length
+      if (projected > MAX_STORAGE_CHARS) {
+        setMessage(
+          'O armazenamento do navegador está quase cheio — o personagem não coube com segurança. ' +
+            'Remova imagens de outros slides/projetos e tente de novo. Nada foi alterado.',
+        )
+        return
+      }
+      patchCinema({ charImage: processed.dataUrl })
+      setMessage(
+        processed.hasAlpha
+          ? 'Personagem recortado adicionado — arraste no preview ou ajuste tamanho e posição nos controles Cinema.'
+          : 'Personagem adicionado, mas a imagem NÃO tem transparência: ela vai cobrir o título como um retângulo. ' +
+              'Para o efeito em camadas, envie um PNG recortado (fundo transparente).',
+      )
+    } catch (error) {
+      setMessage(error?.message || 'Não consegui processar essa imagem. Tente outra.')
+    } finally {
+      setImageBusy(false)
+    }
+  }
+
   function openImport() {
     setImportMessage('')
     setImportOpen(true)
@@ -1446,6 +2224,10 @@ function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplat
         document.fonts.load(`800 104px "${identity.titleFont}"`),
         document.fonts.load(`400 42px "${identity.bodyFont}"`),
         document.fonts.load(`600 42px "${identity.bodyFont}"`),
+        document.fonts.load('168px Anton'),
+        document.fonts.load('800 96px Archivo'),
+        document.fonts.load('700 150px Caveat'),
+        document.fonts.load('italic 600 74px "Playfair Display"'),
       ])
       await document.fonts.ready
       const logoImage = identity.logo ? await loadExportImage(identity.logo) : null
@@ -1454,10 +2236,14 @@ function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplat
         const current = slides[index]
         const image =
           effectiveImageMode(current) !== 'none' ? await loadExportImage(current.image) : null
+        const charImage =
+          ['cinema', 'papel'].includes(slideLayout(current)) && cinemaOf(current).charImage
+            ? await loadExportImage(cinemaOf(current).charImage)
+            : null
         const canvas = document.createElement('canvas')
         canvas.width = EXPORT_WIDTH
         canvas.height = EXPORT_HEIGHT
-        drawSlide(canvas, { slide: current, index, total: slides.length, client, image, logoImage })
+        drawSlide(canvas, { slide: current, index, total: slides.length, client, image, charImage, logoImage })
 
         const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
         if (!blob) throw new Error('Não foi possível gerar o PNG.')
@@ -1482,6 +2268,169 @@ function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplat
       setMessage('Algo deu errado na exportação. Tente de novo.')
     } finally {
       setExporting(false)
+    }
+  }
+
+
+  /* Motion exportável (v19): renderiza cada slide no canvas (mesmo
+     desenho do PNG) e anima entrada com mola, zoom sutil, varredura de
+     brilho (grifo), barra de progresso e transição entre slides.
+     Grava com canvas.captureStream + MediaRecorder, sem servidor.
+     Formato real depende do navegador: MP4 onde suportado (Safari/
+     Chrome recentes), senão WebM — declarado na tela e no arquivo. */
+  async function exportMotion() {
+    if (motionBusy || slides.length === 0) return
+    const canvas = document.createElement('canvas')
+    const isReel = motionFormat === 'reel'
+    canvas.width = 1080
+    canvas.height = isReel ? 1920 : 1350
+    if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) {
+      setMessage('Este navegador não grava vídeo do canvas (MediaRecorder/captureStream). Tente no Safari/Chrome atualizados ou no computador — nada foi gerado.')
+      return
+    }
+    const mime = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
+      .find(type => { try { return MediaRecorder.isTypeSupported(type) } catch { return false } })
+    if (!mime) {
+      setMessage('Este navegador não suporta gravar MP4 nem WebM do canvas. Tente no Safari/Chrome atualizados ou no computador — nada foi gerado.')
+      return
+    }
+    setMotionBusy(true)
+    setMotionProgress(0)
+    motionCancelRef.current = false
+    setMessage('')
+    try {
+      await Promise.all([
+        document.fonts.load('800 104px Syne'), document.fonts.load('400 42px Inter'),
+        document.fonts.load('600 42px Inter'), document.fonts.load('600 30px "JetBrains Mono"'),
+        document.fonts.load(`800 104px "${identity.titleFont}"`),
+        document.fonts.load('168px Anton'), document.fonts.load('800 96px Archivo'),
+        document.fonts.load('700 150px Caveat'),
+        document.fonts.load('italic 600 74px "Playfair Display"'),
+      ])
+      await document.fonts.ready
+      const logoImage = identity.logo ? await loadExportImage(identity.logo) : null
+      const frames = []
+      for (let i = 0; i < slides.length; i++) {
+        const current = slides[i]
+        const image = effectiveImageMode(current) !== 'none' ? await loadExportImage(current.image) : null
+        const charImage = ['cinema', 'papel'].includes(slideLayout(current)) && cinemaOf(current).charImage
+          ? await loadExportImage(cinemaOf(current).charImage) : null
+        const c = document.createElement('canvas')
+        c.width = EXPORT_WIDTH; c.height = EXPORT_HEIGHT
+        drawSlide(c, { slide: current, index: i, total: slides.length, client, image, charImage, logoImage })
+        frames.push(c)
+      }
+      const ctx = canvas.getContext('2d')
+      const stream = canvas.captureStream(30)
+      const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 })
+      const chunks = []
+      recorder.ondataavailable = event => { if (event.data?.size) chunks.push(event.data) }
+      const stopped = new Promise(resolve => { recorder.onstop = resolve })
+      const perSlide = motionSecs * 1000
+      const transition = Math.min(450, perSlide * 0.25)
+      const totalMs = perSlide * frames.length
+      const easeOutBack = t => { const c = 1.70158; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2 }
+      const easeOut = t => 1 - (1 - t) ** 3
+      const drawFrame = (frame, alpha, scale, dy) => {
+        ctx.save()
+        ctx.globalAlpha = alpha
+        const w = 1080 * scale
+        const h = 1350 * scale
+        const x = (1080 - w) / 2
+        const y = (canvas.height - h) / 2 + dy
+        ctx.shadowColor = 'rgba(0,0,0,0.45)'
+        ctx.shadowBlur = isReel ? 60 : 0
+        ctx.shadowOffsetY = isReel ? 24 : 0
+        if (isReel) { ctx.beginPath(); ctx.roundRect(x, y, w, h, 36 * scale); ctx.clip() }
+        ctx.drawImage(frame, x, y, w, h)
+        ctx.restore()
+        return { x, y, w, h }
+      }
+      recorder.start(200)
+      const start = performance.now()
+      await new Promise(resolve => {
+        const tick = now => {
+         try {
+          if (motionCancelRef.current) return resolve()
+          const elapsed = Math.max(0, now - start)
+          if (elapsed >= totalMs) return resolve()
+          const idx = Math.min(frames.length - 1, Math.floor(elapsed / perSlide))
+          const local = elapsed - idx * perSlide
+          // fundo da identidade (Reel) com brilho na cor de destaque
+          ctx.fillStyle = identity.background || '#0A0A0A'
+          ctx.fillRect(0, 0, canvas.width, canvas.height)
+          if (isReel) {
+            const glow = ctx.createRadialGradient(540, 960, 80, 540, 960, 900)
+            glow.addColorStop(0, hexToRgba(accent, 0.28))
+            glow.addColorStop(1, 'rgba(0,0,0,0)')
+            ctx.fillStyle = glow
+            ctx.fillRect(0, 0, canvas.width, canvas.height)
+            ctx.font = '600 34px "JetBrains Mono", monospace'
+            ctx.fillStyle = hexToRgba(accent, 0.9)
+            ctx.textAlign = 'center'
+            ctx.fillText((client?.instagram?.trim() || client?.name || 'MB Design').toUpperCase(), 540, 150)
+          }
+          const enter = Math.min(1, local / 650)
+          const spring = easeOutBack(enter)
+          const zoom = 1 + 0.03 * easeOut(Math.min(1, local / perSlide))
+          const scale = (0.94 + 0.06 * spring) * zoom
+          const dy = (1 - easeOut(enter)) * 56
+          if (idx > 0 && local < transition) {
+            const t = easeOut(local / transition)
+            drawFrame(frames[idx - 1], 1 - t, zoom, -t * 40)
+            drawFrame(frames[idx], t, scale, dy + (1 - t) * 40)
+          } else {
+            drawFrame(frames[idx], 1, scale, dy)
+          }
+          // varredura de brilho (grifo) logo após a entrada
+          const sweep = (local - 500) / 700
+          if (sweep > 0 && sweep < 1) {
+            ctx.save()
+            ctx.globalAlpha = 0.16 * Math.sin(sweep * Math.PI)
+            ctx.fillStyle = accent
+            const sx = -400 + sweep * (canvas.width + 800)
+            ctx.translate(sx, 0)
+            ctx.rotate(-0.32)
+            ctx.fillRect(0, -400, 220, canvas.height + 800)
+            ctx.restore()
+          }
+          // barra de progresso do vídeo
+          ctx.fillStyle = 'rgba(242,240,235,0.22)'
+          ctx.fillRect(64, canvas.height - 56, canvas.width - 128, 8)
+          ctx.fillStyle = accent
+          ctx.fillRect(64, canvas.height - 56, (canvas.width - 128) * (elapsed / totalMs), 8)
+          setMotionProgress(Math.round((elapsed / totalMs) * 100))
+          requestAnimationFrame(tick)
+         } catch (error) { console.error('motion tick', error); resolve() }
+        }
+        requestAnimationFrame(tick)
+      })
+      recorder.stop()
+      await stopped
+      stream.getTracks().forEach(track => track.stop())
+      if (motionCancelRef.current) {
+        setMessage('Exportação de motion cancelada — nenhum vídeo foi baixado.')
+        return
+      }
+      const ext = mime.includes('mp4') ? 'mp4' : 'webm'
+      const blob = new Blob(chunks, { type: mime.split(';')[0] })
+      if (!blob.size) throw new Error('vídeo vazio')
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `${slugify(project.title)}-motion-${isReel ? '1080x1920' : '1080x1350'}.${ext}`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000)
+      setMotionProgress(100)
+      toast(`Motion exportado: ${isReel ? '1080×1920 (Reel)' : '1080×1350'}, ${ext.toUpperCase()}, ${(totalMs / 1000).toFixed(1).replace('.', ',')}s. Confira nos downloads.`)
+      confetti()
+    } catch (error) {
+      console.error('motion export', error)
+      setMessage('Algo deu errado ao gerar o motion. Tente de novo — se repetir, exporte no computador (Chrome) ou reduza o nº de slides.')
+    } finally {
+      setMotionBusy(false)
     }
   }
 
@@ -1549,6 +2498,15 @@ function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplat
           </motion.button>
           <motion.button
             type="button"
+            className="ghost-button"
+            disabled={slides.length === 0}
+            onClick={() => setMotionOpen(open => !open)}
+            whileTap={{ scale: 0.98 }}
+          >
+            ▶ Exportar motion
+          </motion.button>
+          <motion.button
+            type="button"
             className="primary-button"
             disabled={exporting || slides.length === 0}
             onClick={() => exportSlides(slides.map((_, index) => index))}
@@ -1558,6 +2516,54 @@ function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplat
           </motion.button>
         </div>
       </motion.div>
+
+      {motionOpen && (
+        <section className="motion-panel" aria-label="Exportar motion">
+          <div className="panel-title">MOTION EXPORTÁVEL <span>▶</span></div>
+          <p className="field-hint">
+            Vídeo dos slides animados (entrada com mola, zoom sutil, brilho e
+            transição), gerado no seu aparelho, sem servidor. Formato real:
+            MP4 onde o navegador suporta (Safari/Chrome recentes), senão WebM
+            — o nome do arquivo mostra qual saiu. A renderização leva o tempo
+            do vídeo; não feche a tela durante.
+          </p>
+          <div className="field-row">
+            <label className="editor-field">
+              Formato
+              <select value={motionFormat} onChange={event => setMotionFormat(event.target.value)} disabled={motionBusy}>
+                <option value="reel">Reel vertical 1080×1920</option>
+                <option value="feed">Feed 1080×1350</option>
+              </select>
+            </label>
+            <label className="editor-field">
+              Segundos por slide
+              <select value={motionSecs} onChange={event => setMotionSecs(Number(event.target.value))} disabled={motionBusy}>
+                <option value={1.5}>1,5s (rápido)</option>
+                <option value={2}>2s</option>
+                <option value={2.5}>2,5s</option>
+                <option value={3}>3s</option>
+              </select>
+            </label>
+          </div>
+          {motionBusy && (
+            <div className="motion-progress" role="progressbar" aria-valuenow={motionProgress} aria-valuemin={0} aria-valuemax={100}>
+              <span style={{ width: `${motionProgress}%` }} />
+              <strong>Renderizando… {motionProgress}%</strong>
+            </div>
+          )}
+          <div className="motion-actions">
+            {motionBusy ? (
+              <button type="button" className="ghost-button danger" onClick={() => { motionCancelRef.current = true }}>
+                Cancelar renderização
+              </button>
+            ) : (
+              <button type="button" className="primary-button" disabled={slides.length === 0} onClick={exportMotion}>
+                Gerar vídeo ({slides.length} slides · {(slides.length * motionSecs).toFixed(1).replace('.', ',')}s)
+              </button>
+            )}
+          </div>
+        </section>
+      )}
 
       <AnimatePresence>
         {message && (
@@ -1674,6 +2680,201 @@ function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplat
               className={`slide-preview ${isBackground ? 'has-background-image' : ''} ${mode === 'panel' ? 'has-panel-image' : ''}`}
               style={{ background, color: previewText, fontFamily: fontStack(identity.bodyFont), '--slide-accent': accent, '--slide-muted': previewMuted }}
             >
+              {layout === 'papel' ? (
+                <div className={`papel-stage ${papel.grid ? 'has-grid' : ''}`} style={{ '--slide-accent': accent }}>
+                  <div className="papel-top">
+                    {papel.pagePill ? (
+                      <span className="papel-page-pill">
+                        {String(slideIndex + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
+                      </span>
+                    ) : <span />}
+                    <span className="papel-handle">{client?.instagram?.trim() || ''}</span>
+                  </div>
+                  {slide.kicker?.trim() && <div className="papel-eyebrow">{slide.kicker}</div>}
+                  <h2 className="papel-title">{renderPapelTitle(slide.title, accent)}</h2>
+                  <div className={`papel-list papel-${papel.variant}`}>
+                    {papelItems(papel.items).slice(0, 7).map((item, i) => {
+                      if (papel.variant === 'ranking') return (
+                        <div key={i} className={`papel-row ${i === 0 ? 'is-first' : ''}`} style={i === 0 ? { background: accent } : undefined}>
+                          <strong>{String(i + 1).padStart(2, '0')}</strong>
+                          <span>{item.label}</span>
+                          {item.value && <b>{item.value}</b>}
+                        </div>
+                      )
+                      if (papel.variant === 'etapas') return (
+                        <div key={i} className={`papel-row ${item.checked ? 'is-done' : ''}`}>
+                          <span className="papel-step-dot" style={item.checked ? { background: accent } : undefined}>{item.checked ? '✓' : i + 1}</span>
+                          <span>{item.label}</span>
+                        </div>
+                      )
+                      if (papel.variant === 'timeline') return (
+                        <div key={i} className="papel-time-row">
+                          <span className="papel-time">{item.value ? item.label : ''}</span>
+                          <span className="papel-time-dot" style={{ background: accent }} />
+                          <span>{item.value || item.label}</span>
+                        </div>
+                      )
+                      return (
+                        <div key={i} className={`papel-bubble ${['eu', 'voce', 'você'].includes(item.who) ? 'mine' : ''}`} style={['eu', 'voce', 'você'].includes(item.who) ? { background: accent } : undefined}>
+                          {item.text}
+                        </div>
+                      )
+                    })}
+                  </div>
+                  {slide.body?.trim() && <p className="papel-body">{slide.body}</p>}
+                  {cinema.charImage && (
+                    <img className="papel-object" src={cinema.charImage} alt="" draggable={false}
+                      style={{ width: `${cinema.charScale}%`, left: `${cinema.charX}%`, bottom: `${cinema.charY}%` }} />
+                  )}
+                  <div className="papel-progress"><span style={{ background: accent, width: `${((slideIndex + 1) / slides.length) * 100}%` }} /></div>
+                </div>
+              ) : layout === 'editorial' ? (
+                <div className="editorial-stage" style={{ '--slide-accent': accent }}>
+                  <div className="editorial-top">
+                    <span>
+                      {client?.instagram?.trim() || client?.name || 'MB Design'} //{' '}
+                      {(client?.niche || 'conteúdo').toLowerCase()}
+                    </span>
+                    <span className="editorial-asterisk" style={{ color: accent }}>✳</span>
+                  </div>
+                  {slide.kicker?.trim() && (
+                    <span className="editorial-pill" style={{ background: accent }}>
+                      {slide.kicker}
+                    </span>
+                  )}
+                  <h2 className="editorial-title">{renderEditorialTitle(slide.title, accent)}</h2>
+                  {slide.body?.trim() && <p className="editorial-body">{slide.body}</p>}
+                  <div className="editorial-proof">
+                    {slide.image ? (
+                      <img src={slide.image} alt="" style={{ objectPosition: `50% ${focalY}%` }} />
+                    ) : (
+                      <span>PRINT DE PROVA AQUI</span>
+                    )}
+                  </div>
+                  <div className="editorial-footer">
+                    <strong>{client?.instagram?.trim() || client?.name || 'MB Design'}</strong>
+                    <span>
+                      {String(slideIndex + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
+                    </span>
+                  </div>
+                  <div className="editorial-progress">
+                    <span style={{ background: accent, width: `${((slideIndex + 1) / slides.length) * 100}%` }} />
+                  </div>
+                </div>
+              ) : layout === 'cinema' ? (
+                <div className="cinema-stage">
+                  {slide.image && (
+                    <img
+                      className="cinema-bg"
+                      src={slide.image}
+                      alt=""
+                      draggable={false}
+                      style={{
+                        objectPosition: `${cinema.bgX}% ${focalY}%`,
+                        transform: `scale(${cinema.bgZoom / 100})`,
+                      }}
+                      onPointerDown={event => startCinemaDrag('bg', event)}
+                    />
+                  )}
+                  <div
+                    className="cinema-shade"
+                    style={{
+                      background:
+                        `linear-gradient(180deg, rgba(0,0,0,${(darken * 0.55).toFixed(3)}) 0%, ` +
+                        `rgba(0,0,0,${(darken * 0.35).toFixed(3)}) 50%, ` +
+                        `rgba(0,0,0,${darken.toFixed(3)}) 100%)`,
+                    }}
+                  />
+                  {cinema.glow > 0 && (
+                    <div
+                      className="cinema-glow"
+                      style={{
+                        left: `${cinema.charX}%`,
+                        background: `radial-gradient(circle, ${hexToRgba(accent, (cinema.glow / 100) * 0.5)} 0%, transparent 68%)`,
+                      }}
+                    />
+                  )}
+                  {slide.kicker?.trim() && (
+                    <div
+                      className="cinema-kicker"
+                      style={{ color: accent, top: `max(9.5%, calc(${cinema.titleY}% - 7cqw))`, textAlign: cinema.titleAlign }}
+                    >
+                      {slide.kicker}
+                    </div>
+                  )}
+                  <h2
+                    className={`cinema-title is-${cinema.titleStyle}`}
+                    style={{
+                      top: `${cinema.titleY}%`,
+                      fontSize: `${15.5 * (cinema.titleSize / 100)}cqw`,
+                      textAlign: cinema.titleAlign,
+                      '--cinema-accent': accent,
+                    }}
+                  >
+                    {renderTitle(slide.title, accent)}
+                  </h2>
+                  {cinema.charImage && (
+                    <img
+                      className="cinema-char"
+                      src={cinema.charImage}
+                      alt=""
+                      draggable={false}
+                      style={{
+                        width: `${cinema.charScale}%`,
+                        left: `${cinema.charX}%`,
+                        bottom: `${cinema.charY}%`,
+                      }}
+                      onPointerDown={event => startCinemaDrag('char', event)}
+                    />
+                  )}
+                  {cinema.scriptWord.trim() && (
+                    <div
+                      className="cinema-script"
+                      style={{
+                        top: `${cinema.scriptY}%`,
+                        fontSize: `${14 * (cinema.scriptSize / 100)}cqw`,
+                        color: accent,
+                      }}
+                    >
+                      {cinema.scriptWord}
+                    </div>
+                  )}
+                  <div className="cinema-bottom">
+                    {cinema.subtitle.trim() && (
+                      <div className="cinema-subtitle">{cinema.subtitle}</div>
+                    )}
+                    {slide.body?.trim() && <p className="cinema-body">{slide.body}</p>}
+                  </div>
+                  {cinema.vignette > 0 && (
+                    <div
+                      className="cinema-vignette"
+                      style={{
+                        background: `radial-gradient(ellipse at center, transparent 42%, rgba(0,0,0,${((cinema.vignette / 100) * 0.82).toFixed(3)}) 100%)`,
+                      }}
+                    />
+                  )}
+                  {cinema.grain > 0 && (
+                    <div className="cinema-grain" style={{ opacity: cinema.grain / 100 }} />
+                  )}
+                  {cinema.frame && (
+                    <div className="cinema-frame">
+                      <span>{client?.instagram?.trim() || client?.name || 'MB Design'}</span>
+                      <span>
+                        {String(slideIndex + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
+                      </span>
+                    </div>
+                  )}
+                  {cinema.swipe && slideIndex < slides.length - 1 && (
+                    <div className="cinema-swipe">arrasta pro lado →</div>
+                  )}
+                  <div className="cinema-progress">
+                    <span
+                      style={{ background: accent, width: `${((slideIndex + 1) / slides.length) * 100}%` }}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <>
               {isBackground && (
                 <>
                   <img
@@ -1824,6 +3025,8 @@ function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplat
                   />
                 </div>
               </div>
+                </>
+              )}
             </motion.div>
           )}
           <div className="preview-actions">
@@ -2003,9 +3206,206 @@ function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplat
                 </label>
               )}
 
+
+              {layout === 'papel' && (
+                <div className="cinema-controls">
+                  <div className="panel-title">PAPEL — CADERNO <span>✎</span></div>
+                  <p className="field-hint">
+                    Fundo creme com grade de caderno, pill de paginação e lista em pills.
+                    Título com *palavra* na cor do cliente. Objeto 3D recortado (PNG
+                    transparente) sangra na borda — ajuste tamanho/posição abaixo.
+                  </p>
+                  <label className="editor-field">
+                    Tipo de lista
+                    <select value={papel.variant} onChange={event => patchPapel({ variant: event.target.value })}>
+                      <option value="ranking">Ranking com nota</option>
+                      <option value="etapas">Etapas em pills</option>
+                      <option value="timeline">Timeline de horários</option>
+                      <option value="chat">Conversa (chat)</option>
+                    </select>
+                  </label>
+                  <label className="editor-field">
+                    Itens (um por linha)
+                    <textarea rows={6} value={papel.items} onChange={event => patchPapel({ items: event.target.value })}
+                      placeholder={'Ranking: Nome | 88\nEtapas: [x] Eu dou o ok aqui\nTimeline: 09:00 | Começa\nChat: eu: oi / ia: bora'} />
+                    <small className="field-hint">
+                      Ranking “Nome | 88” · Etapas “[x] texto” destaca · Timeline “09:00 | texto” · Chat “eu: …” e “ia: …”.
+                    </small>
+                  </label>
+                  <input ref={charInputRef} type="file" accept="image/*" hidden onChange={handleCharFile} />
+                  {cinema.charImage ? (
+                    <div className="image-current">
+                      <img src={cinema.charImage} alt="Objeto recortado" className="cinema-char-thumb" />
+                      <div className="image-current-actions">
+                        <button type="button" className="ghost-button" disabled={imageBusy} onClick={() => charInputRef.current?.click()}>
+                          {imageBusy ? 'Processando…' : 'Trocar objeto 3D'}
+                        </button>
+                        <button type="button" className="ghost-button danger" onClick={() => patchCinema({ charImage: '' })}>Remover</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button type="button" className="ghost-button full" disabled={imageBusy} onClick={() => charInputRef.current?.click()}>
+                      {imageBusy ? 'Processando…' : '+ Enviar objeto 3D recortado (PNG transparente)'}
+                    </button>
+                  )}
+                  <CinemaSlider label="Tamanho do objeto" value={cinema.charScale} min={40} max={170} suffix="%" onChange={v => patchCinema({ charScale: v })} />
+                  <CinemaSlider label="Objeto horizontal" value={cinema.charX} min={0} max={100} suffix="%" onChange={v => patchCinema({ charX: v })} />
+                  <CinemaSlider label="Objeto vertical (base)" value={cinema.charY} min={-25} max={55} suffix="%" onChange={v => patchCinema({ charY: v })} />
+                  <div className="cinema-toggles">
+                    <label className="cinema-toggle">
+                      <input type="checkbox" checked={papel.grid} onChange={event => patchPapel({ grid: event.target.checked })} />
+                      <span>Grade de caderno</span>
+                    </label>
+                    <label className="cinema-toggle">
+                      <input type="checkbox" checked={papel.pagePill} onChange={event => patchPapel({ pagePill: event.target.checked })} />
+                      <span>Pill de paginação</span>
+                    </label>
+                  </div>
+                </div>
+              )}
+
+              {layout === 'editorial' && (
+                <div className="cinema-controls">
+                  <div className="panel-title">
+                    EDITORIAL CLARO <span>✳</span>
+                  </div>
+                  <p className="field-hint">
+                    Slide interno creme: selo inclinado (rótulo), título em duas fontes —
+                    marque a palavra serifada com *asteriscos* — texto curto e print de
+                    prova grande abaixo (imagem do slide em modo Destaque).
+                  </p>
+                </div>
+              )}
+
+              {layout === 'cinema' && (
+                <div className="cinema-controls">
+                  <div className="panel-title">
+                    CINEMA — CAPA EM CAMADAS <span>🎬</span>
+                  </div>
+                  <p className="field-hint">
+                    Fundo cheio (imagem do slide, abaixo) → título gigante → personagem
+                    recortado na frente → palavra script. Arraste o personagem ou o fundo
+                    direto no preview, ou use os controles.
+                  </p>
+
+                  <input
+                    ref={charInputRef}
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    onChange={handleCharFile}
+                  />
+                  {cinema.charImage ? (
+                    <div className="image-current">
+                      <img src={cinema.charImage} alt="Personagem recortado" className="cinema-char-thumb" />
+                      <div className="image-current-actions">
+                        <button
+                          type="button"
+                          className="ghost-button"
+                          disabled={imageBusy}
+                          onClick={() => charInputRef.current?.click()}
+                        >
+                          {imageBusy ? 'Processando…' : 'Trocar personagem'}
+                        </button>
+                        <button
+                          type="button"
+                          className="ghost-button danger"
+                          onClick={() => patchCinema({ charImage: '' })}
+                        >
+                          Remover
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="ghost-button full"
+                      disabled={imageBusy}
+                      onClick={() => charInputRef.current?.click()}
+                    >
+                      {imageBusy ? 'Processando…' : '+ Enviar personagem recortado (PNG transparente)'}
+                    </button>
+                  )}
+                  <small className="field-hint">
+                    O recorte vem pronto de fora (IA/removedor de fundo): PNG com
+                    transparência. Sem transparência ele cobre o título como retângulo.
+                  </small>
+
+                  <CinemaSlider label="Zoom do fundo" value={cinema.bgZoom} min={100} max={250} suffix="%" onChange={v => patchCinema({ bgZoom: v })} />
+                  <CinemaSlider label="Fundo horizontal" value={cinema.bgX} min={0} max={100} suffix="%" onChange={v => patchCinema({ bgX: v })} />
+                  <CinemaSlider label="Tamanho do personagem" value={cinema.charScale} min={40} max={170} suffix="%" onChange={v => patchCinema({ charScale: v })} />
+                  <CinemaSlider label="Personagem horizontal" value={cinema.charX} min={0} max={100} suffix="%" onChange={v => patchCinema({ charX: v })} />
+                  <CinemaSlider label="Personagem vertical (base)" value={cinema.charY} min={-25} max={55} suffix="%" onChange={v => patchCinema({ charY: v })} />
+
+                  <div className="field-row">
+                    <label className="editor-field">
+                      Estilo do título
+                      <select value={cinema.titleStyle} onChange={event => patchCinema({ titleStyle: event.target.value })}>
+                        <option value="metalico">Metálico (pôster)</option>
+                        <option value="solido">Branco sólido</option>
+                        <option value="destaque">Cor de destaque</option>
+                        <option value="contorno">Contorno</option>
+                      </select>
+                    </label>
+                    <label className="editor-field">
+                      Alinhamento
+                      <select value={cinema.titleAlign} onChange={event => patchCinema({ titleAlign: event.target.value })}>
+                        <option value="center">Centro</option>
+                        <option value="left">Esquerda</option>
+                      </select>
+                    </label>
+                  </div>
+                  <CinemaSlider label="Tamanho do título" value={cinema.titleSize} min={55} max={150} suffix="%" onChange={v => patchCinema({ titleSize: v })} />
+                  <CinemaSlider label="Altura do título" value={cinema.titleY} min={4} max={60} suffix="%" onChange={v => patchCinema({ titleY: v })} />
+
+                  <label className="editor-field">
+                    Palavra script (manuscrita, na frente)
+                    <input
+                      value={cinema.scriptWord}
+                      onChange={event => patchCinema({ scriptWord: event.target.value })}
+                      placeholder="Ex.: designer, perfeito, nunca mais…"
+                    />
+                  </label>
+                  <CinemaSlider label="Tamanho da script" value={cinema.scriptSize} min={50} max={180} suffix="%" onChange={v => patchCinema({ scriptSize: v })} />
+                  <CinemaSlider label="Altura da script" value={cinema.scriptY} min={20} max={90} suffix="%" onChange={v => patchCinema({ scriptY: v })} />
+
+                  <label className="editor-field">
+                    Subtítulo serifado elegante
+                    <input
+                      value={cinema.subtitle}
+                      onChange={event => patchCinema({ subtitle: event.target.value })}
+                      placeholder="Ex.: Prompts para ensaios executivos"
+                    />
+                  </label>
+
+                  <CinemaSlider label="Brilho atrás do personagem" value={cinema.glow} min={0} max={100} suffix="%" onChange={v => patchCinema({ glow: v })} />
+                  <CinemaSlider label="Vinheta" value={cinema.vignette} min={0} max={100} suffix="%" onChange={v => patchCinema({ vignette: v })} />
+                  <CinemaSlider label="Grão de filme" value={cinema.grain} min={0} max={100} suffix="%" onChange={v => patchCinema({ grain: v })} />
+
+                  <div className="cinema-toggles">
+                    <label className="cinema-toggle">
+                      <input
+                        type="checkbox"
+                        checked={cinema.frame}
+                        onChange={event => patchCinema({ frame: event.target.checked })}
+                      />
+                      <span>@ e numeração no topo</span>
+                    </label>
+                    <label className="cinema-toggle">
+                      <input
+                        type="checkbox"
+                        checked={cinema.swipe}
+                        onChange={event => patchCinema({ swipe: event.target.checked })}
+                      />
+                      <span>Selo “arrasta pro lado”</span>
+                    </label>
+                  </div>
+                </div>
+              )}
+
               <div className="image-block">
                 <div className="panel-title">
-                  IMAGEM DO SLIDE <span>{mode === 'background' ? 'FUNDO' : mode === 'panel' ? 'DESTAQUE' : '—'}</span>
+                  {layout === 'cinema' ? 'FUNDO DO CINEMA' : layout === 'editorial' ? 'PRINT DE PROVA' : 'IMAGEM DO SLIDE'} <span>{mode === 'background' ? 'FUNDO' : mode === 'panel' ? 'DESTAQUE' : '—'}</span>
                 </div>
 
                 <input
@@ -2191,7 +3591,7 @@ function Editor({ project, clients, onChange, onBack, onGoClients, onSaveTemplat
               Separe os slides com uma linha <code>---</code> ou comece cada um com{' '}
               <code>Slide 1</code>, <code>Slide 2</code>… Dentro do slide você pode usar{' '}
               <code>Kicker:</code>, <code>Título:</code>, <code>Corpo:</code> e{' '}
-              <code>Tipo:</code> e <code>Layout:</code> (comparacao, checklist, card, passo) —
+              <code>Tipo:</code> e <code>Layout:</code> (comparacao, checklist, card, passo, cinema) —
               ou só escrever o título na primeira linha e o texto embaixo.
               No título, <code>*palavra*</code> sai na cor de destaque. Termine com{' '}
               <code>LEGENDA:</code> para importar a legenda junto. JSON de slides também funciona.
