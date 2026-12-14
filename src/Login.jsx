@@ -2,8 +2,46 @@ import { useState } from 'react'
 import { motion } from 'motion/react'
 import './Login.css'
 import { translateAuthError } from './cloud.js'
+import ThemeToggle from './ThemeToggle'
 
-/* Tela de login / criar conta / esqueci a senha — identidade MB. */
+/* Tela de login / criar conta / esqueci a senha — identidade MB Studio. */
+/* Painel de marca do login — identidade MB Studio "A Diagonal":
+   selo oficial, wordmark Syne gigante e a diagonal lima do
+   monograma como grafismo. Sempre preto #0A0A0A nos dois temas
+   (é a peça de marca; o formulário ao lado segue o tema). */
+function LoginHero() {
+  return (
+    <section className="login-hero">
+      <span className="login-diagonal" aria-hidden="true" />
+      <div className="login-hero-top">
+        <img
+          className="login-seal"
+          src={`${import.meta.env.BASE_URL}selo-mb-studio.png`}
+          alt="Selo MB Studio"
+        />
+        <span className="login-hero-tag">BRANDING + IA</span>
+      </div>
+      <div className="login-hero-brand">
+        <div className="login-wordmark">
+          MB <span className="login-wordmark-outline">STUDIO</span>
+          <span className="login-wordmark-slash" aria-hidden="true" />
+        </div>
+        <div className="login-byline">BY MB DESIGN</div>
+        <p className="login-hero-copy">
+          Carrosséis, clientes, leads e financeiro do seu estúdio —
+          num lugar só, na nuvem.
+        </p>
+      </div>
+      <div className="login-hero-foot" aria-hidden="true">
+        <span>CARROSSÉIS</span>
+        <span>CLIENTES</span>
+        <span>LEADS</span>
+        <span>1080×1350</span>
+      </div>
+    </section>
+  )
+}
+
 export default function Login({ supabase }) {
   const [mode, setMode] = useState('entrar') // entrar | criar | recuperar
   const [email, setEmail] = useState('')
@@ -65,23 +103,14 @@ export default function Login({ supabase }) {
 
   return (
     <div className="login-shell">
+      <LoginHero />
+      <ThemeToggle className="login-theme-toggle" />
       <motion.div
         className="login-card"
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
       >
-        <div className="login-brand">
-          <img
-            className="login-mark"
-            src={`${import.meta.env.BASE_URL}favicon.png`}
-            alt="Logo MB"
-          />
-          <div>
-            <div className="login-brand-name">CAROUSEL STUDIO</div>
-            <div className="login-brand-subtitle">BY MB DESIGN</div>
-          </div>
-        </div>
 
         <div className="login-eyebrow">BRANDING + IA · NUVEM</div>
         <h1 className="login-title">{titles[mode]}</h1>
@@ -174,18 +203,8 @@ export default function Login({ supabase }) {
 export function ConfigMissing() {
   return (
     <div className="login-shell">
+      <LoginHero />
       <div className="login-card">
-        <div className="login-brand">
-          <img
-            className="login-mark"
-            src={`${import.meta.env.BASE_URL}favicon.png`}
-            alt="Logo MB"
-          />
-          <div>
-            <div className="login-brand-name">CAROUSEL STUDIO</div>
-            <div className="login-brand-subtitle">BY MB DESIGN</div>
-          </div>
-        </div>
         <div className="login-eyebrow">FALTA UM PASSO</div>
         <h1 className="login-title">Conecte o Supabase.</h1>
         <p className="login-copy">

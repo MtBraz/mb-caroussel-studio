@@ -1368,6 +1368,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           <div className="ambient" aria-hidden="true">
             <span className="ambient-orbit" />
             <span className="ambient-halftone" />
+            <span className="ambient-diagonal" />
           </div>
           <div className="welcome-copy">
             <div className="eyebrow">{todayLabel}</div>
@@ -1848,7 +1849,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
         </motion.section>
 
         <motion.footer className="footer" variants={riseItem}>
-          <span>MB CAROUSEL STUDIO © {new Date().getFullYear()}</span>
+          <span>MB STUDIO © {new Date().getFullYear()}</span>
           <span>1080×1350 · PRONTO PRA POSTAR</span>
         </motion.footer>
       </motion.div>
@@ -1886,11 +1887,12 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
     <div className="app-shell">
       <aside className="sidebar">
         <div className="brand">
-          <img className="brand-mark" src={`${import.meta.env.BASE_URL}favicon.png`} alt="Logo MB" />
-          <div>
-            <div className="brand-name">CAROUSEL STUDIO</div>
+          <img className="brand-mark" src={`${import.meta.env.BASE_URL}icon-192.png`} alt="Monograma MB Studio" />
+          <div className="brand-text">
+            <div className="brand-name">MB STUDIO</div>
             <div className="brand-subtitle">BY MB DESIGN</div>
           </div>
+          <span className="brand-diagonal" aria-hidden="true" />
         </div>
 
         <motion.button className="new-button" onClick={createProject} whileTap={{ scale: 0.98 }}>
@@ -2465,7 +2467,15 @@ function App() {
           <ConfigMissing />
         ) : authLoading ? (
           <div className="login-shell">
-            <div className="auth-loading">CARREGANDO SEU ESTÚDIO…</div>
+            <div className="auth-loading">
+              <img
+                className="auth-loading-seal"
+                src={`${import.meta.env.BASE_URL}selo-mb-studio.png`}
+                alt=""
+                aria-hidden="true"
+              />
+              <span>CARREGANDO SEU ESTÚDIO…</span>
+            </div>
           </div>
         ) : session ? (
           <AppShell key={session.user.id} session={session} onSignOut={signOut} />

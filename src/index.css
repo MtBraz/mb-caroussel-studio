@@ -8,6 +8,11 @@
   --border: #262626;
   --border-strong: #383838;
   --danger: #ff6b5e;
+  /* Identidade MB Studio "A Diagonal": preto/off-white/lima são a
+     paleta; o lima como TEXTO no tema claro vira --lima-ink. */
+  --ink: #0a0a0a;
+  --paper: #f2f0eb;
+  --lima-ink: #435c00;
 
   --font-title: 'Syne', 'Inter', system-ui, sans-serif;
   --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -79,4 +84,15 @@ img {
 ::selection {
   background: var(--lima);
   color: #0a0a0a;
+}
+
+/* Diagonal do monograma como grafismo reutilizável (paralelogramo
+   lima inclinado no mesmo sentido do corte do MB). */
+.diagonal-slash {
+  display: inline-block;
+  width: 9px;
+  height: 1em;
+  background: var(--lima);
+  clip-path: polygon(58% 0, 100% 0, 42% 100%, 0 100%);
+  vertical-align: -0.12em;
 }
