@@ -202,6 +202,7 @@ function Finance({
   const [statusFilter, setStatusFilter] = useState('todos')
   const [categoryFilter, setCategoryFilter] = useState('todas')
   const [clientFilter, setClientFilter] = useState('todos')
+  const [accountFilter, setAccountFilter] = useState('todas') // PF/PJ (v20); antiga sem tag = PJ
   const [modalOpen, setModalOpen] = useState(false)
   const [draft, setDraft] = useState(null)
   const [formError, setFormError] = useState('')
@@ -229,12 +230,18 @@ function Finance({
     const real = transactions.filter(
       tx => !isSeries(tx) && tx.date >= range.start && tx.date <= range.end,
     )
-    const projected = projectedOccurrences(transactions, range)
+    // Projeção herda a conta (PF/PJ) da série — finance.js não carrega account.
+    const seriesAccount = new Map(transactions.filter(isSeries).map(tx => [tx.id, tx.account === 'PF' ? 'PF' : 'PJ']))
+    const projected = projectedOccurrences(transactions, range).map(item => ({
+      ...item,
+      account: seriesAccount.get(item.seriesId) || 'PJ',
+    }))
     const term = search.trim().toLowerCase()
     return sortTransactions([...real, ...projected]).filter(tx => {
       if (kindFilter !== 'todas' && tx.kind !== kindFilter) return false
       if (categoryFilter !== 'todas' && tx.category !== categoryFilter) return false
       if (clientFilter !== 'todos' && tx.clientId !== clientFilter) return false
+      if (accountFilter !== 'todas' && (tx.account === 'PF' ? 'PF' : 'PJ') !== accountFilter) return false
       if (statusFilter !== 'todos') {
         const status = tx.projected ? 'projetado' : effectiveTxStatus(tx)
         if (statusFilter === 'pendente' && !['pendente', 'atrasado'].includes(status)) return false
@@ -243,19 +250,22 @@ function Finance({
         if (statusFilter === 'projetado' && status !== 'projetado') return false
       }
       if (!term) return true
-      return `${tx.description} ${tx.category} ${tx.counterpartyName} ${tx.notes} ${tx.paymentMethod}`
+      return `${tx.description} ${tx.category} ${tx.counterpartyName} ${tx.notes} ${tx.paymentMethod} ${tx.account === 'PF' ? 'PF' : 'PJ'}`
         .toLowerCase()
         .includes(term)
     })
-  }, [transactions, range.start, range.end, search, kindFilter, statusFilter, categoryFilter, clientFilter]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [transactions, range.start, range.end, search, kindFilter, statusFilter, categoryFilter, clientFilter, accountFilter]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function openNew(kind = 'receita', prefill = {}) {
     setDraft(
-      newTransaction({
-        kind,
-        category: kind === 'receita' ? 'Projeto' : 'Ferramentas',
-        ...prefill,
-      }),
+      {
+        ...newTransaction({
+          kind,
+          category: kind === 'receita' ? 'Projeto' : 'Ferramentas',
+          ...prefill,
+        }),
+        account: prefill.account === 'PF' ? 'PF' : 'PJ',
+      },
     )
     setFormError('')
     setModalOpen(true)
@@ -307,6 +317,7 @@ function Finance({
     const isRecurring = Boolean(draft.recurrence)
     const base = {
       ...draft,
+      account: draft.account === 'PF' ? 'PF' : 'PJ',
       description,
       amount,
       category: draft.category.trim(),
@@ -393,7 +404,9 @@ function Finance({
   }
 
   function confirmProjection(projection, status) {
-    const { transaction, created } = materializeOccurrence(transactions, projection, status)
+    const materialized = materializeOccurrence(transactions, projection, status)
+    const transaction = { ...materialized.transaction, account: projection.account === 'PF' ? 'PF' : 'PJ' }
+    const created = materialized.created
     if (!created) {
       toast('Essa ocorrência já estava lançada — não dupliquei.')
       return
@@ -657,6 +670,11 @@ function Finance({
               <option key={category} value={category}>{category}</option>
             ))}
           </select>
+          <select value={accountFilter} onChange={event => setAccountFilter(event.target.value)} aria-label="Filtrar por conta PF ou PJ">
+            <option value="todas">PF + PJ</option>
+            <option value="PJ">Só PJ (estúdio)</option>
+            <option value="PF">Só PF (pessoa física)</option>
+          </select>
           <select value={clientFilter} onChange={event => setClientFilter(event.target.value)} aria-label="Filtrar por cliente">
             <option value="todos">Todos os clientes</option>
             {clients.map(client => (
@@ -703,6 +721,9 @@ function Finance({
                 </small>
                 {tx.notes && <small className="tx-row-notes">{tx.notes}</small>}
               </div>
+              <span className={`tx-account-chip ${tx.account === 'PF' ? 'is-pf' : 'is-pj'}`}>
+                {tx.account === 'PF' ? 'PF' : 'PJ'}
+              </span>
               <TransactionStatusChip transaction={tx} />
               <strong className={`tx-amount ${tx.kind === 'receita' ? 'is-received' : 'is-paid'}`}>
                 {tx.kind === 'receita' ? '+' : '−'}{formatMoney(tx.amount)}
@@ -921,6 +942,18 @@ function Finance({
                   </label>
                 </div>
 
+                <div className="tx-form-grid">
+                <label>
+                  Conta
+                  <select
+                    value={draft.account === 'PF' ? 'PF' : 'PJ'}
+                    onChange={event => updateDraft('account', event.target.value)}
+                    aria-label="Conta PF ou PJ"
+                  >
+                    <option value="PJ">PJ · estúdio</option>
+                    <option value="PF">PF · pessoa física</option>
+                  </select>
+                </label>
                 <label>
                   Forma de pagamento (opcional)
                   <input
@@ -936,6 +969,7 @@ function Finance({
                     ))}
                   </datalist>
                 </label>
+                </div>
 
                 {!draftIsOccurrence && (
                   <div className="tx-recurrence">

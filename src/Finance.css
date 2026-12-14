@@ -831,3 +831,27 @@
 .tx-bar { transform-origin: bottom; will-change: height; }
 .tx-ranking-bar { will-change: width; }
 .tx-row { will-change: transform; }
+
+/* PF/PJ (v20): chip de conta na linha do lançamento */
+.tx-account-chip {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  border-radius: 999px;
+  padding: 4px 9px;
+  border: 1px solid var(--border-strong);
+  color: var(--mute);
+  white-space: nowrap;
+}
+
+.tx-account-chip.is-pj {
+  color: #0a0a0a;
+  background: var(--lima);
+  border-color: var(--lima);
+}
+
+.tx-account-chip.is-pf {
+  color: var(--offwhite);
+  background: transparent;
+}

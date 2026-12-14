@@ -19,6 +19,10 @@ import GlobalSearch from './GlobalSearch'
 import Approvals, { ApprovalCreateModal, ApprovalStatusChip } from './Approvals'
 import Proposals, { ProposalStatusChip } from './Proposals'
 import Finance from './Finance'
+import Contracts from './Contracts'
+import Management from './Management'
+import { CONTRACTS_KEY, readContracts } from './contracts'
+import { MANAGEMENT_KEY, RECEIPTS_KEY, SUBSCRIPTIONS_KEY, TIMELOGS_KEY, dueSoon, newReceipt, readManagement, readReceipts, readSubscriptions, readTimelogs } from './management'
 import {
   TRANSACTIONS_KEY,
   financeSuggestions,
@@ -64,7 +68,7 @@ const CLIENTS_KEY = 'mb-carousel-clients'
 const PROJECTS_KEY = 'mb-carousel-projects'
 
 const navigation = [
-  { label: 'Workspace', items: ['Dashboard', 'Meus carrosséis', 'Calendário', 'Produção', 'Aprovações', 'Notas', 'Clientes', 'Leads', 'Propostas', 'Financeiro'] },
+  { label: 'Workspace', items: ['Dashboard', 'Meus carrosséis', 'Calendário', 'Produção', 'Aprovações', 'Notas', 'Clientes', 'Leads', 'Propostas', 'Contratos', 'Financeiro', 'Gestão'] },
   { label: 'Criação', items: ['Novo carrossel', 'Biblioteca de templates', 'Identidade visual'] },
   { label: 'Sistema', items: ['Configurações'] },
 ]
@@ -80,6 +84,8 @@ const icons = {
   Leads: '◎',
   Propostas: '◧',
   Financeiro: 'R$',
+  Contratos: '§',
+  Gestão: '◔',
   'Novo carrossel': '+',
   'Biblioteca de templates': '▦',
   'Identidade visual': '◈',
@@ -147,6 +153,11 @@ function AppShell({ session, onSignOut }) {
   const [approvals, setApprovals] = useState(() => readApprovals())
   const [proposals, setProposals] = useState(() => readProposals())
   const [transactions, setTransactions] = useState(() => readTransactions())
+  const [contracts, setContracts] = useState(() => readContracts())
+  const [receipts, setReceipts] = useState(() => readReceipts())
+  const [subscriptions, setSubscriptions] = useState(() => readSubscriptions())
+  const [timelogs, setTimelogs] = useState(() => readTimelogs())
+  const [management, setManagement] = useState(() => readManagement())
   // Sugestão de receita vinda de Propostas/Leads: Financeiro abre pré-preenchido.
   const [financeSeed, setFinanceSeed] = useState(null)
   // Lead vindo do CRM: o gerador abre com a proposta pré-preenchida.
@@ -192,8 +203,8 @@ function AppShell({ session, onSignOut }) {
   const userId = session.user.id
   // Foto do que ja esta confirmado na nuvem; o push envia so a diferenca.
   const syncedRef = useRef(null)
-  const dataRef = useRef({ clients, projects, leads, posts, notes, templates, approvals, proposals, transactions })
-  useEffect(() => { dataRef.current = { clients, projects, leads, posts, notes, templates, approvals, proposals, transactions } })
+  const dataRef = useRef({ clients, projects, leads, posts, notes, templates, approvals, proposals, transactions, contracts, receipts, subscriptions, timelogs, management })
+  useEffect(() => { dataRef.current = { clients, projects, leads, posts, notes, templates, approvals, proposals, transactions, contracts, receipts, subscriptions, timelogs, management } })
   const syncTimer = useRef(null)
   const initialSyncDone = useRef(false)
 
@@ -208,6 +219,11 @@ function AppShell({ session, onSignOut }) {
       localStorage.setItem(APPROVALS_KEY, JSON.stringify(data.approvals || []))
       localStorage.setItem(PROPOSALS_KEY, JSON.stringify(data.proposals || []))
       localStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(data.transactions || []))
+      localStorage.setItem(CONTRACTS_KEY, JSON.stringify(data.contracts || []))
+      localStorage.setItem(RECEIPTS_KEY, JSON.stringify(data.receipts || []))
+      localStorage.setItem(SUBSCRIPTIONS_KEY, JSON.stringify(data.subscriptions || []))
+      localStorage.setItem(TIMELOGS_KEY, JSON.stringify(data.timelogs || []))
+      localStorage.setItem(MANAGEMENT_KEY, JSON.stringify(data.management || []))
       setStorageError(false)
       return true
     } catch {
@@ -226,6 +242,11 @@ function AppShell({ session, onSignOut }) {
     setApprovals(data.approvals || [])
     setProposals(data.proposals || [])
     setTransactions(data.transactions || [])
+    setContracts(data.contracts || [])
+    setReceipts(data.receipts || [])
+    setSubscriptions(data.subscriptions || [])
+    setTimelogs(data.timelogs || [])
+    setManagement(data.management || [])
     writeLocal(data)
   }
 
@@ -268,7 +289,7 @@ function AppShell({ session, onSignOut }) {
         // Dados locais tem dono: se foram deixados por OUTRA conta neste
         // navegador, nunca migram para a conta atual — a nuvem manda.
         const localOwner = localStorage.getItem('mb-carousel-owner')
-        const empty = { clients: [], projects: [], leads: [], posts: [], notes: [], templates: [], approvals: [], proposals: [], transactions: [] }
+        const empty = { clients: [], projects: [], leads: [], posts: [], notes: [], templates: [], approvals: [], proposals: [], transactions: [], contracts: [], receipts: [], subscriptions: [], timelogs: [], management: [] }
         const local = localOwner && localOwner !== userId ? empty : dataRef.current
         let base
         if (isEmptyData(cloud) && !isEmptyData(local)) {
@@ -329,6 +350,11 @@ function AppShell({ session, onSignOut }) {
         localStorage.removeItem(APPROVALS_KEY)
         localStorage.removeItem(PROPOSALS_KEY)
         localStorage.removeItem(TRANSACTIONS_KEY)
+        localStorage.removeItem(CONTRACTS_KEY)
+        localStorage.removeItem(RECEIPTS_KEY)
+        localStorage.removeItem(SUBSCRIPTIONS_KEY)
+        localStorage.removeItem(TIMELOGS_KEY)
+        localStorage.removeItem(MANAGEMENT_KEY)
         localStorage.removeItem('mb-carousel-owner')
       } catch { /* sem storage */ }
     }
@@ -436,6 +462,105 @@ function AppShell({ session, onSignOut }) {
       setStorageError(true)
     }
     scheduleSync()
+  }
+
+  function applyContracts(next) {
+    setContracts(next)
+    try {
+      localStorage.setItem(CONTRACTS_KEY, JSON.stringify(next))
+      setStorageError(false)
+    } catch {
+      setStorageError(true)
+    }
+    scheduleSync()
+  }
+
+  function applyReceipts(next) {
+    setReceipts(next)
+    try {
+      localStorage.setItem(RECEIPTS_KEY, JSON.stringify(next))
+      setStorageError(false)
+    } catch {
+      setStorageError(true)
+    }
+    scheduleSync()
+  }
+
+  function applySubscriptions(next) {
+    setSubscriptions(next)
+    try {
+      localStorage.setItem(SUBSCRIPTIONS_KEY, JSON.stringify(next))
+      setStorageError(false)
+    } catch {
+      setStorageError(true)
+    }
+    scheduleSync()
+  }
+
+  function applyTimelogs(next) {
+    setTimelogs(next)
+    try {
+      localStorage.setItem(TIMELOGS_KEY, JSON.stringify(next))
+      setStorageError(false)
+    } catch {
+      setStorageError(true)
+    }
+    scheduleSync()
+  }
+
+  function applyManagement(next) {
+    setManagement(next)
+    try {
+      localStorage.setItem(MANAGEMENT_KEY, JSON.stringify(next))
+      setStorageError(false)
+    } catch {
+      setStorageError(true)
+    }
+    scheduleSync()
+  }
+
+  /* Contrato (v20) -> recibo/receita sem duplicar: devolve o id criado
+     e a tela de Contratos grava o vínculo no contrato. */
+  function createReceiptFromContract(contract) {
+    const receipt = newReceipt(receipts, {
+      mode: 'completo',
+      issuerName: contract.contractor?.name || 'MB Design e Desenvolvimento',
+      issuerDoc: contract.contractor?.document || '',
+      clientId: contract.clientId || '',
+      clientName: contract.client?.name || '',
+      clientDoc: contract.client?.document || '',
+      items: [{ id: crypto.randomUUID(), description: contract.serviceTitle || 'Serviço contratado', qty: 1, unitValue: Number(contract.totalValue) || 0 }],
+      paymentMethod: contract.paymentMethod || 'Pix',
+      status: 'pendente',
+      account: 'PJ',
+      notes: 'Gerado a partir do contrato.',
+    })
+    applyReceipts([receipt, ...receipts])
+    toast(`Recibo ${receipt.number} gerado ✓ Confere em Gestão > Recibos.`)
+    return receipt.id
+  }
+
+  function createTransactionFromContract(contract) {
+    const transaction = {
+      id: crypto.randomUUID(),
+      kind: 'receita',
+      description: `Contrato — ${contract.serviceTitle || 'serviço'}`,
+      amount: Number(contract.totalValue) || 0,
+      date: financeTodayKey(),
+      category: 'Projeto',
+      clientId: contract.clientId || '',
+      leadId: contract.leadId || '',
+      counterpartyName: contract.client?.name || '',
+      status: 'pendente',
+      account: 'PJ',
+      contractId: contract.id,
+      notes: 'Receita gerada a partir do contrato.',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    applyTransactions([transaction, ...transactions])
+    toast('Receita lançada no Financeiro ✓ (pendente — marca recebido quando cair).')
+    return transaction.id
   }
 
   /* Financeiro (v16): botão "Lançar receita" em Propostas/Leads abre o
@@ -590,7 +715,7 @@ function AppShell({ session, onSignOut }) {
   // couber no armazenamento, restaura os valores anteriores e avisa — nada
   // fica pela metade. nextLeads === null significa "backup antigo, sem o
   // campo leads": os leads atuais são preservados, nunca apagados.
-  function importData(nextClients, nextProjects, nextLeads, nextPosts, nextNotes, nextTemplates, nextApprovals, nextProposals, nextTransactions) {
+  function importData(nextClients, nextProjects, nextLeads, nextPosts, nextNotes, nextTemplates, nextApprovals, nextProposals, nextTransactions, extra = {}) {
     const previousClients = localStorage.getItem(CLIENTS_KEY)
     const previousProjects = localStorage.getItem(PROJECTS_KEY)
     const previousLeads = localStorage.getItem(LEADS_KEY)
@@ -623,6 +748,10 @@ function AppShell({ session, onSignOut }) {
       }
       if (nextTransactions !== null && nextTransactions !== undefined) {
         localStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(nextTransactions))
+      }
+      // v20: coleções novas — backup antigo sem o campo preserva o atual.
+      for (const [field, key] of [['contracts', CONTRACTS_KEY], ['receipts', RECEIPTS_KEY], ['subscriptions', SUBSCRIPTIONS_KEY], ['timelogs', TIMELOGS_KEY], ['management', MANAGEMENT_KEY]]) {
+        if (Array.isArray(extra[field])) localStorage.setItem(key, JSON.stringify(extra[field]))
       }
     } catch {
       try {
@@ -659,6 +788,11 @@ function AppShell({ session, onSignOut }) {
     if (nextApprovals !== null) setApprovals(nextApprovals)
     if (nextProposals !== null && nextProposals !== undefined) setProposals(nextProposals)
     if (nextTransactions !== null && nextTransactions !== undefined) setTransactions(nextTransactions)
+    if (Array.isArray(extra.contracts)) setContracts(extra.contracts)
+    if (Array.isArray(extra.receipts)) setReceipts(extra.receipts)
+    if (Array.isArray(extra.subscriptions)) setSubscriptions(extra.subscriptions)
+    if (Array.isArray(extra.timelogs)) setTimelogs(extra.timelogs)
+    if (Array.isArray(extra.management)) setManagement(extra.management)
     setStorageError(false)
     scheduleSync()
     return true
@@ -675,6 +809,11 @@ function AppShell({ session, onSignOut }) {
       localStorage.removeItem(APPROVALS_KEY)
       localStorage.removeItem(PROPOSALS_KEY)
       localStorage.removeItem(TRANSACTIONS_KEY)
+      localStorage.removeItem(CONTRACTS_KEY)
+      localStorage.removeItem(RECEIPTS_KEY)
+      localStorage.removeItem(SUBSCRIPTIONS_KEY)
+      localStorage.removeItem(TIMELOGS_KEY)
+      localStorage.removeItem(MANAGEMENT_KEY)
     } catch {
       // Sem acesso ao armazenamento, ao menos limpa a tela.
     }
@@ -687,6 +826,11 @@ function AppShell({ session, onSignOut }) {
     setApprovals([])
     setProposals([])
     setTransactions([])
+    setContracts([])
+    setReceipts([])
+    setSubscriptions([])
+    setTimelogs([])
+    setManagement([])
     setEditingId(null)
     setStorageError(false)
     scheduleSync()
@@ -890,6 +1034,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
   const proposalStats = proposalMetrics(proposals)
   const financeMonth = summarize(transactions, periodRange('mes', financeTodayKey()))
   const financeSuggestionCount = financeSuggestions({ proposals, leads, transactions }).length
+  const dueSoonCount = dueSoon({ transactions, subscriptions, receipts }).length
   const sortedProjects = [...projects].sort(
     (a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0),
   )
@@ -1597,6 +1742,14 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                         {financeSuggestionCount}
                       </span>
                     )}
+                    {item === 'Gestão' && dueSoonCount > 0 && (
+                      <span
+                        className="nav-badge"
+                        aria-label={`${dueSoonCount} conta(s) vencendo em 7 dias`}
+                      >
+                        {dueSoonCount}
+                      </span>
+                    )}
                   </button>
                 )
               })}
@@ -1608,7 +1761,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           <div className="plan-card">
             <div className="plan-title">Workspace na nuvem</div>
             <div className="plan-description">
-              Clientes, projetos, leads, posts, notas, templates, aprovações, propostas e financeiro sincronizam com sua conta. Backup em Configurações continua valendo como cópia extra.
+              Clientes, projetos, leads, posts, notas, templates, aprovações, propostas, financeiro, contratos e gestão sincronizam com sua conta. Backup em Configurações continua valendo como cópia extra.
             </div>
           </div>
           <div className="sync-status" role="status">
@@ -1788,6 +1941,35 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             onConsumeSeed={() => setFinanceSeed(null)}
             focusItem={focusItem}
           />
+        ) : active === 'Contratos' ? (
+          <Contracts
+            contracts={contracts}
+            onChangeContracts={applyContracts}
+            clients={clients}
+            leads={leads}
+            onCreateReceipt={createReceiptFromContract}
+            onCreateTransaction={createTransactionFromContract}
+            toast={toast}
+          />
+        ) : active === 'Gestão' ? (
+          <Management
+            transactions={transactions}
+            onChangeTransactions={applyTransactions}
+            clients={clients}
+            leads={leads}
+            posts={posts}
+            projects={projects}
+            contracts={contracts}
+            receipts={receipts}
+            onChangeReceipts={applyReceipts}
+            subscriptions={subscriptions}
+            onChangeSubscriptions={applySubscriptions}
+            timelogs={timelogs}
+            onChangeTimelogs={applyTimelogs}
+            management={management}
+            onChangeManagement={applyManagement}
+            toast={toast}
+          />
         ) : active === 'Configurações' ? (
           <Settings
             clients={clients}
@@ -1799,6 +1981,11 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             approvals={approvals}
             proposals={proposals}
             transactions={transactions}
+            contracts={contracts}
+            receipts={receipts}
+            subscriptions={subscriptions}
+            timelogs={timelogs}
+            management={management}
             profile={profile}
             email={session.user.email}
             onSaveProfile={saveProfile}
@@ -1868,7 +2055,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                 <span className="mobile-nav-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.8-3.8" /></svg></span>
                 <span>Buscar</span>
               </button>
-              {['Financeiro', 'Propostas', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações'].map(
+              {['Financeiro', 'Gestão', 'Contratos', 'Propostas', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações'].map(
                 item => (
                   <button
                     key={item}
@@ -1904,7 +2091,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           { page: 'Leads', label: 'Leads' },
           { page: 'Mais', label: 'Mais' },
         ].map(item => {
-          const morePages = ['Financeiro', 'Propostas', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações']
+          const morePages = ['Financeiro', 'Gestão', 'Contratos', 'Propostas', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações']
           const isActive =
             item.page === 'Mais'
               ? morePages.includes(active) && !editingProject
