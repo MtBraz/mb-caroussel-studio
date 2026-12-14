@@ -1,4 +1,4 @@
-/* MB Carousel Studio — service worker (v18 PWA)
+/* MB Studio — service worker (v18 PWA, identidade v22)
  *
  * Estratégia (segura contra cache velho e contra vazamento de dados):
  * - HTML (navegação): NETWORK-FIRST. Online, sempre a versão nova;
@@ -15,7 +15,7 @@
  *
  * Para forçar uma limpeza geral um dia: suba o número da VERSION.
  */
-const VERSION = 'v18-1'
+const VERSION = 'v22-identidade'
 const SHELL_CACHE = `mb-studio-shell-${VERSION}`
 const RUNTIME_CACHE = `mb-studio-runtime-${VERSION}`
 const FONT_CACHE = `mb-studio-fonts-${VERSION}`
@@ -30,6 +30,7 @@ const SHELL_FILES = [
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-512.png',
+  './selo-mb-studio.png',
 ]
 
 self.addEventListener('install', event => {
