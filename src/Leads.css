@@ -567,3 +567,22 @@
   color: var(--lima);
   font-weight: 700;
 }
+
+/* v22: origem longa ("Prospecção ativa") não espreme o nome do lead
+   nem o seletor de etapa no card estreito do kanban. */
+.lead-card-top {
+  flex-wrap: wrap;
+}
+
+.lead-card-top strong {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+
+.lead-card-footer {
+  flex-wrap: wrap;
+}
+
+.lead-move {
+  flex: 1 1 150px;
+}

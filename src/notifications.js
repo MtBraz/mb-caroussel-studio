@@ -99,6 +99,22 @@ export function buildNotifications(data = {}, now = new Date()) {
     })
   }
 
+  // Captação (v22): respondeu, subiu pra Conversando e ficou sem
+  // próximo passo definido — sem próxima ação não é pipeline.
+  for (const lead of leads) {
+    if (lead.stage !== 'Conversando' || !lead.captacao?.respondeuEm) continue
+    if (lead.captacao.proximaAcao) continue
+    items.push({
+      id: `respondeu-sem-acao:${lead.id}:${lead.captacao.respondeuEm}`,
+      kind: 'captacao',
+      title: `Respondeu e tá sem próximo passo — ${lead.name}`,
+      body: 'Abre o card em Leads e define: prévia, proposta ou retomada.',
+      page: 'Leads',
+      urgency: 1,
+      date: lead.captacao.respondeuEm,
+    })
+  }
+
   // Post de hoje/amanhã que ainda não foi postado.
   for (const post of posts) {
     if (post.status === 'Postado') continue

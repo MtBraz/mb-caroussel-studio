@@ -6,6 +6,8 @@ import { riseItem, spotlightMove, staggerContainer, useFeedback } from './anim'
 import Clients from './Clients'
 import Editor from './Editor'
 import Leads from './Leads'
+import Captacao from './Captacao'
+import { captacaoState, upsertCaptacao } from './captacao'
 import Calendar from './Calendar'
 import Production from './Production'
 import Notes from './Notes'
@@ -87,7 +89,7 @@ const CLIENTS_KEY = 'mb-carousel-clients'
 const PROJECTS_KEY = 'mb-carousel-projects'
 
 const navigation = [
-  { label: 'Workspace', items: ['Dashboard', 'Meus carrosséis', 'Calendário', 'Produção', 'Aprovações', 'Briefings', 'Notas', 'Clientes', 'Leads', 'Propostas', 'Calculadora', 'Contratos', 'Financeiro', 'Gestão'] },
+  { label: 'Workspace', items: ['Dashboard', 'Meus carrosséis', 'Calendário', 'Produção', 'Aprovações', 'Briefings', 'Notas', 'Clientes', 'Captação', 'Leads', 'Propostas', 'Calculadora', 'Contratos', 'Financeiro', 'Gestão'] },
   { label: 'Criação', items: ['Novo carrossel', 'Biblioteca de templates', 'Identidade visual'] },
   { label: 'Sistema', items: ['Configurações'] },
 ]
@@ -100,6 +102,7 @@ const icons = {
   Aprovações: '✓',
   Notas: '✎',
   Clientes: '♙',
+  Captação: '⌖',
   Leads: '◎',
   Propostas: '◧',
   Briefings: '✎',
@@ -1368,7 +1371,6 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           <div className="ambient" aria-hidden="true">
             <span className="ambient-orbit" />
             <span className="ambient-halftone" />
-            <span className="ambient-diagonal" />
           </div>
           <div className="welcome-copy">
             <div className="eyebrow">{todayLabel}</div>
@@ -1849,7 +1851,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
         </motion.section>
 
         <motion.footer className="footer" variants={riseItem}>
-          <span>MB STUDIO © {new Date().getFullYear()}</span>
+          <span>MB CAROUSEL STUDIO © {new Date().getFullYear()}</span>
           <span>1080×1350 · PRONTO PRA POSTAR</span>
         </motion.footer>
       </motion.div>
@@ -1887,12 +1889,11 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
     <div className="app-shell">
       <aside className="sidebar">
         <div className="brand">
-          <img className="brand-mark" src={`${import.meta.env.BASE_URL}icon-192.png`} alt="Monograma MB Studio" />
-          <div className="brand-text">
-            <div className="brand-name">MB STUDIO</div>
+          <img className="brand-mark" src={`${import.meta.env.BASE_URL}favicon.png`} alt="Logo MB" />
+          <div>
+            <div className="brand-name">CAROUSEL STUDIO</div>
             <div className="brand-subtitle">BY MB DESIGN</div>
           </div>
-          <span className="brand-diagonal" aria-hidden="true" />
         </div>
 
         <motion.button className="new-button" onClick={createProject} whileTap={{ scale: 0.98 }}>
@@ -2153,6 +2154,14 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             onOpenIdentity={openIdentityForClient}
             focusItem={focusItem}
           />
+        ) : active === 'Captação' ? (
+          <Captacao
+            leads={leads}
+            onChangeLeads={applyLeads}
+            management={management}
+            onChangeManagement={applyManagement}
+            onGoLeads={() => setActive('Leads')}
+          />
         ) : active === 'Leads' ? (
           <Leads
             leads={leads}
@@ -2165,6 +2174,18 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             onLaunchFinance={launchFinanceSuggestion}
             onGoFinance={() => setActive('Financeiro')}
             focusItem={focusItem}
+            kitPhrases={captacaoState(management).kitPhrases}
+            onNaoAbordar={lead => {
+              const atual = captacaoState(management)
+              const arroba = (lead.instagram || '').trim()
+              if (arroba && !atual.naoAbordar.includes(arroba)) {
+                applyManagement(
+                  upsertCaptacao(management, {
+                    naoAbordar: [...atual.naoAbordar, arroba],
+                  }),
+                )
+              }
+            }}
           />
         ) : active === 'Propostas' ? (
           <Proposals
@@ -2311,7 +2332,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                 <span className="mobile-nav-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.8-3.8" /></svg></span>
                 <span>Buscar</span>
               </button>
-              {['Financeiro', 'Gestão', 'Contratos', 'Propostas', 'Calculadora', 'Briefings', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações'].map(
+              {['Captação', 'Financeiro', 'Gestão', 'Contratos', 'Propostas', 'Calculadora', 'Briefings', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações'].map(
                 item => (
                   <button
                     key={item}
@@ -2350,7 +2371,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           { page: 'Leads', label: 'Leads' },
           { page: 'Mais', label: 'Mais' },
         ].map(item => {
-          const morePages = ['Financeiro', 'Gestão', 'Contratos', 'Propostas', 'Calculadora', 'Briefings', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações']
+          const morePages = ['Captação', 'Financeiro', 'Gestão', 'Contratos', 'Propostas', 'Calculadora', 'Briefings', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações']
           const isActive =
             item.page === 'Mais'
               ? morePages.includes(active) && !editingProject
@@ -2467,15 +2488,7 @@ function App() {
           <ConfigMissing />
         ) : authLoading ? (
           <div className="login-shell">
-            <div className="auth-loading">
-              <img
-                className="auth-loading-seal"
-                src={`${import.meta.env.BASE_URL}selo-mb-studio.png`}
-                alt=""
-                aria-hidden="true"
-              />
-              <span>CARREGANDO SEU ESTÚDIO…</span>
-            </div>
+            <div className="auth-loading">CARREGANDO SEU ESTÚDIO…</div>
           </div>
         ) : session ? (
           <AppShell key={session.user.id} session={session} onSignOut={signOut} />

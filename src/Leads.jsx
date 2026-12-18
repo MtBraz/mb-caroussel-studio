@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import './Leads.css'
+import './Captacao.css'
 import { CountUp } from './feedback'
 import { riseItem, spotlightMove, staggerContainer, useFeedback } from './anim'
 import {
@@ -20,6 +21,14 @@ import {
   whatsappLink,
 } from './leads'
 import { financeSuggestions, hasTransactionForLead } from './finance'
+import {
+  PROXIMAS_ACOES,
+  TIPOS_RESPOSTA,
+  ehLeadCaptacao,
+  fraseDoKit,
+  marcarAudioEnviado,
+  marcarRespondeu,
+} from './captacao'
 
 function emptyForm() {
   return {
@@ -36,7 +45,7 @@ function emptyForm() {
   }
 }
 
-function Leads({ leads, clients, onChangeLeads, onAddClient, onGoClients, onCreateProposal, transactions = [], onLaunchFinance, onGoFinance, focusItem }) {
+function Leads({ leads, clients, onChangeLeads, onAddClient, onGoClients, onCreateProposal, transactions = [], onLaunchFinance, onGoFinance, focusItem, kitPhrases = {}, onNaoAbordar }) {
   const { toast, confetti } = useFeedback()
   const [search, setSearch] = useState('')
   const [originFilter, setOriginFilter] = useState('Todas')
@@ -44,6 +53,11 @@ function Leads({ leads, clients, onChangeLeads, onAddClient, onGoClients, onCrea
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState(emptyForm)
   const [dragOverStage, setDragOverStage] = useState('')
+  // Captação (v22): painel "Respondeu" aberto em um card por vez.
+  const [respondeuId, setRespondeuId] = useState(null)
+  const [tipoResposta, setTipoResposta] = useState('')
+  const [proximaAcao, setProximaAcao] = useState('')
+  const [roteiroAbertoId, setRoteiroAbertoId] = useState(null)
 
   const metrics = leadMetrics(leads)
 
@@ -198,6 +212,211 @@ function Leads({ leads, clients, onChangeLeads, onAddClient, onGoClients, onCrea
     return ''
   }
 
+
+  async function copiarCaptacao(texto, mensagem) {
+    try {
+      await navigator.clipboard.writeText(texto)
+      toast(mensagem)
+    } catch {
+      toast('Não consegui copiar automaticamente — seleciona o texto e copia na mão.')
+    }
+  }
+
+  function handleAudioEnviado(lead) {
+    const updated = marcarAudioEnviado(lead)
+    updateLead(updated)
+    toast(
+      `Áudio registrado. Follow-up dia 2 em ${formatDateKey(updated.nextFollowUp)} — se não responder, chama de novo.`,
+    )
+  }
+
+  function handleRespondeu(lead) {
+    if (!tipoResposta) return
+    const updated = marcarRespondeu(lead, tipoResposta, proximaAcao)
+    updateLead(updated)
+    if (tipoResposta === 'naoQuer') {
+      onNaoAbordar?.(lead)
+      toast(`${lead.name} foi pra Perdido e entrou na lista de não abordar. Sem insistência.`)
+    } else {
+      toast(
+        `${lead.name} subiu pra Conversando${proximaAcao ? ` · próximo passo: ${proximaAcao}` : ''}.`,
+      )
+    }
+    setRespondeuId(null)
+    setTipoResposta('')
+    setProximaAcao('')
+  }
+
+  function renderCaptacao(lead) {
+    const cap = lead.captacao
+    const painelAberto = respondeuId === lead.id
+    return (
+      <div className="lead-captacao">
+        {(cap.nota || cap.cidade || cap.nicho) && (
+          <div className="lead-captacao-label">
+            <span>
+              CAPTAÇÃO{cap.nota ? ` · NOTA ${cap.nota}` : ''}
+              {cap.cidade ? ` · ${cap.cidade}` : ''}
+            </span>
+          </div>
+        )}
+        {cap.elogioVerificado && (
+          <div>
+            <div className="lead-captacao-label"><span>Elogio verificado</span></div>
+            <div className="lead-captacao-text">“{cap.elogioVerificado}”</div>
+          </div>
+        )}
+        {(cap.roteiroAudio || cap.textinhoPosAudio) && (
+          <button
+            type="button"
+            className="lead-captacao-copy"
+            style={{ alignSelf: 'flex-start', minHeight: 40 }}
+            onClick={() => setRoteiroAbertoId(roteiroAbertoId === lead.id ? null : lead.id)}
+          >
+            {roteiroAbertoId === lead.id ? 'Fechar roteiro' : 'Ver roteiro + textinho'}
+          </button>
+        )}
+        {roteiroAbertoId === lead.id && cap.roteiroAudio && (
+          <div>
+            <div className="lead-captacao-label">
+              <span>Roteiro do áudio</span>
+              <button
+                type="button"
+                className="lead-captacao-copy"
+                onClick={() => copiarCaptacao(cap.roteiroAudio, 'Roteiro copiado.')}
+              >
+                Copiar
+              </button>
+            </div>
+            <div className="lead-captacao-text">{cap.roteiroAudio}</div>
+          </div>
+        )}
+        {roteiroAbertoId === lead.id && cap.textinhoPosAudio && (
+          <div>
+            <div className="lead-captacao-label">
+              <span>Textinho pós-áudio</span>
+              <button
+                type="button"
+                className="lead-captacao-copy"
+                onClick={() => copiarCaptacao(cap.textinhoPosAudio, 'Textinho copiado.')}
+              >
+                Copiar
+              </button>
+            </div>
+            <div className="lead-captacao-text">{cap.textinhoPosAudio}</div>
+          </div>
+        )}
+
+        {cap.respondeuEm ? (
+          <div className="lead-captacao-state">
+            Respondeu em {formatDateKey(cap.respondeuEm)}
+            {cap.proximaAcao ? ` · próximo passo: ${cap.proximaAcao}` : ''}
+          </div>
+        ) : (
+          <>
+            <div className="lead-captacao-buttons">
+              <button
+                type="button"
+                className="lead-audio-enviado"
+                disabled={Boolean(cap.audioEnviadoEm)}
+                onClick={() => handleAudioEnviado(lead)}
+              >
+                {cap.audioEnviadoEm
+                  ? `Áudio enviado ${formatDateKey(cap.audioEnviadoEm)} ✓`
+                  : 'Áudio enviado'}
+              </button>
+              <button
+                type="button"
+                className="lead-respondeu"
+                onClick={() => {
+                  setRespondeuId(painelAberto ? null : lead.id)
+                  setTipoResposta('')
+                  setProximaAcao('')
+                }}
+              >
+                Respondeu
+              </button>
+            </div>
+            {!cap.audioEnviadoEm && (
+              <div className="lead-captacao-state">
+                Ainda não abordado. Follow-up dia 2 e 5 conta do áudio enviado.
+              </div>
+            )}
+          </>
+        )}
+
+        {painelAberto && !cap.respondeuEm && (
+          <div className="lead-respondeu-panel">
+            <div className="lead-captacao-label"><span>Como ele respondeu?</span></div>
+            <div className="captacao-chips">
+              {TIPOS_RESPOSTA.map(tipo => (
+                <button
+                  key={tipo.id}
+                  type="button"
+                  className={`captacao-chip ${tipoResposta === tipo.id ? 'active' : ''}`}
+                  onClick={() => setTipoResposta(tipo.id)}
+                >
+                  {tipo.label}
+                </button>
+              ))}
+            </div>
+            {tipoResposta && (
+              <>
+                <div className="lead-respondeu-frase">
+                  <div className="lead-captacao-label">
+                    <span>Frase pronta</span>
+                    <button
+                      type="button"
+                      className="lead-captacao-copy"
+                      onClick={() =>
+                        copiarCaptacao(
+                          fraseDoKit(kitPhrases, tipoResposta, lead),
+                          'Frase copiada — cola na conversa.',
+                        )
+                      }
+                    >
+                      Copiar
+                    </button>
+                  </div>
+                  <div className="lead-captacao-text">
+                    {fraseDoKit(kitPhrases, tipoResposta, lead)}
+                  </div>
+                </div>
+                {tipoResposta !== 'naoQuer' && (
+                  <>
+                    <div className="lead-captacao-label"><span>Próximo passo</span></div>
+                    <div className="captacao-chips">
+                      {PROXIMAS_ACOES.map(acao => (
+                        <button
+                          key={acao}
+                          type="button"
+                          className={`captacao-chip ${proximaAcao === acao ? 'active' : ''}`}
+                          onClick={() => setProximaAcao(acao)}
+                        >
+                          {acao}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                <button
+                  type="button"
+                  className="lead-respondeu"
+                  style={{ minHeight: 48, borderRadius: 999, fontWeight: 800, cursor: 'pointer' }}
+                  onClick={() => handleRespondeu(lead)}
+                >
+                  {tipoResposta === 'naoQuer'
+                    ? 'Salvar: foi pra Perdido'
+                    : 'Salvar: subiu pra Conversando'}
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
+
   function renderCard(lead) {
     const state = followUpState(lead)
     const link = whatsappLink(lead)
@@ -228,7 +447,7 @@ function Leads({ leads, clients, onChangeLeads, onAddClient, onGoClients, onCrea
         {lead.service && <div className="lead-service">{lead.service}</div>}
 
         <div className="lead-meta">
-          {lead.value != null && lead.value !== '' && (
+          {lead.value != null && lead.value !== '' && Number(lead.value) > 0 && (
             <span className="lead-value">{formatMoney(lead.value)}</span>
           )}
           {followUpLabel(lead) && (
@@ -313,6 +532,8 @@ function Leads({ leads, clients, onChangeLeads, onAddClient, onGoClients, onCrea
               Virar cliente
             </motion.button>
           ))}
+
+        {ehLeadCaptacao(lead) && renderCaptacao(lead)}
 
         <div className="lead-card-footer">
           <label className="lead-move">
