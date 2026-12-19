@@ -2,7 +2,10 @@
    Formato do post: id, title, clientId, date (AAAA-MM-DD), time (HH:MM),
    format, status, cta, notes, createdAt, updatedAt e, desde a v10,
    checklist [{id, text, done}], cover (data URL JPEG comprimida ou null)
-   e projectId (carrossel vinculado ou ''). Campos novos são opcionais:
+   e projectId (carrossel vinculado ou ''). Desde a v23, kit de postagem
+   no próprio post: caption (legenda), pinnedComment (comentário fixado)
+   e directScript (roteiro do Direct) — texto livre, opcional, viaja no
+   mesmo jsonb (nuvem + backup), sem SQL novo. Campos novos são opcionais:
    posts antigos sem eles funcionam normalmente. Calendário e quadro leem
    e escrevem a MESMA coleção — mudou num, reflete no outro. */
 
@@ -120,6 +123,9 @@ export function emptyPostForm(dateKey, status = 'Ideia') {
     status,
     cta: '',
     notes: '',
+    caption: '',
+    pinnedComment: '',
+    directScript: '',
     checklist: [],
     cover: null,
     projectId: '',

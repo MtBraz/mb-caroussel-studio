@@ -57,10 +57,57 @@ async function processCoverFile(file) {
 /* Modal de post compartilhado entre Calendário (v9) e Quadro de
    produção (v10): mesmos campos, checklist, capa e vínculo com o
    carrossel do editor. Quem chama decide o que salvar faz. */
+/* Kit de postagem (v23): legenda, comentário fixado e roteiro do
+   Direct moram no próprio post. Copiar com retorno visual no botão;
+   fallback pra navegador sem clipboard API. */
+const KIT_FIELDS = [
+  {
+    key: 'caption',
+    label: 'Legenda',
+    rows: 5,
+    placeholder: 'Legenda pronta pra colar no Instagram, com CTA e hashtags…',
+  },
+  {
+    key: 'pinnedComment',
+    label: 'Comentário fixado',
+    rows: 2,
+    placeholder: 'Comentário pra publicar e fixar logo depois do post…',
+  },
+  {
+    key: 'directScript',
+    label: 'Roteiro do Direct',
+    rows: 4,
+    placeholder: 'Frases pra responder quem comentar a palavra-chave: entrega, pergunta, ponte…',
+  },
+]
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    const area = document.createElement('textarea')
+    area.value = text
+    area.style.position = 'fixed'
+    area.style.opacity = '0'
+    document.body.appendChild(area)
+    area.select()
+    let ok
+    try {
+      ok = document.execCommand('copy')
+    } catch {
+      ok = false
+    }
+    area.remove()
+    return ok
+  }
+}
+
 function PostModal({ form, setForm, clients, projects, onSave, onDelete, onClose, onOpenCarousel }) {
   const [newItem, setNewItem] = useState('')
   const [coverError, setCoverError] = useState('')
   const [processingCover, setProcessingCover] = useState(false)
+  const [copiedKey, setCopiedKey] = useState('')
   const coverInputRef = useRef(null)
   const checklist = postChecklist(form)
   const client = clients.find(item => item.id === form.clientId)
@@ -77,6 +124,15 @@ function PostModal({ form, setForm, clients, projects, onSave, onDelete, onClose
     if (checklist.some(item => item.text.toLowerCase() === clean.toLowerCase())) return
     setChecklist([...checklist, { id: crypto.randomUUID(), text: clean, done: false }])
     setNewItem('')
+  }
+
+  async function handleCopyKit(field) {
+    const text = String(form[field.key] || '').trim()
+    if (!text) return
+    if (await copyText(text)) {
+      setCopiedKey(field.key)
+      window.setTimeout(() => setCopiedKey(current => (current === field.key ? '' : current)), 1800)
+    }
   }
 
   async function handleCoverChange(event) {
@@ -112,13 +168,24 @@ function PostModal({ form, setForm, clients, projects, onSave, onDelete, onClose
         onClick={event => event.stopPropagation()}
         onSubmit={onSave}
       >
-        <div className="eyebrow">{form.id ? 'EDITAR POST' : 'NOVO POST'}</div>
-        <h2>{form.id ? 'Editar post.' : 'Agendar post.'}</h2>
+        {/* v23: cabeçalho e rodapé fixos, só o corpo rola — nada
+            desliza pra baixo da barra de status nem some atrás do
+            teclado (vídeo 18/12). */}
+        <div className="post-modal-head">
+          <div>
+            <div className="eyebrow">{form.id ? 'EDITAR POST' : 'NOVO POST'}</div>
+            <h2>{form.id ? 'Editar post.' : 'Agendar post.'}</h2>
+          </div>
+          <button type="button" className="post-modal-close" aria-label="Fechar" onClick={onClose}>
+            ×
+          </button>
+        </div>
 
+        <div className="post-modal-body">
         <label className="cal-field">
           <span>Título</span>
           <input
-            autoFocus
+            autoFocus={typeof window !== 'undefined' && window.innerWidth > 820}
             required
             value={form.title}
             onChange={event => setForm({ ...form, title: event.target.value })}
@@ -201,12 +268,45 @@ function PostModal({ form, setForm, clients, projects, onSave, onDelete, onClose
         <label className="cal-field">
           <span>Observação</span>
           <textarea
-            rows={3}
+            rows={4}
             value={form.notes || ''}
             onChange={event => setForm({ ...form, notes: event.target.value })}
             placeholder="Gancho, referência, material do direct…"
           />
         </label>
+
+        <div className="post-kit">
+          <div className="post-kit-head">
+            <span>Kit de postagem</span>
+            <small>cola aqui uma vez, copia na hora de postar</small>
+          </div>
+          {KIT_FIELDS.map(field => {
+            const value = form[field.key] || ''
+            return (
+              <div className="cal-field" key={field.key}>
+                <span className="post-kit-label">
+                  {field.label}
+                  {field.key === 'caption' && value.length > 0 ? ` · ${value.length}/2200` : ''}
+                  <button
+                    type="button"
+                    className="post-kit-copy"
+                    disabled={!value.trim()}
+                    onClick={() => handleCopyKit(field)}
+                  >
+                    {copiedKey === field.key ? 'Copiado ✓' : 'Copiar'}
+                  </button>
+                </span>
+                <textarea
+                  rows={field.rows}
+                  value={value}
+                  onChange={event => setForm({ ...form, [field.key]: event.target.value })}
+                  placeholder={field.placeholder}
+                  aria-label={field.label}
+                />
+              </div>
+            )
+          })}
+        </div>
 
         <div className="cal-field">
           <span>
@@ -277,17 +377,31 @@ function PostModal({ form, setForm, clients, projects, onSave, onDelete, onClose
         <div className="cal-field">
           <span>Capa do card</span>
           <div
-            className="post-cover-preview"
+            className={`post-cover-preview${form.cover ? '' : ' auto'}`}
             style={
               form.cover
                 ? undefined
-                : { background: client?.primaryColor || '#D8FF3E' }
+                : { '--cover-accent': client?.primaryColor || '#D8FF3E' }
             }
           >
             {form.cover ? (
               <img src={form.cover} alt="Capa do post" />
             ) : (
-              <span>{client ? client.name : 'Sem cliente'} · capa automática</span>
+              /* Capa gerada com hierarquia MB (v23): título do post
+                 em Syne, meta em mono e a diagonal da identidade —
+                 nada de blocão vazio. */
+              <div className="post-cover-auto">
+                <span className="post-cover-auto-meta">
+                  {form.format}
+                  {form.cta ? ` · CTA ${form.cta}` : ''}
+                </span>
+                <strong>{form.title.trim() || 'Título do post'}</strong>
+                <span className="post-cover-auto-client">
+                  {client ? client.name : 'Sem cliente'}
+                  {form.date ? ` · ${form.date.split('-').reverse().join('/')}` : ''}
+                  {form.time ? ` · ${form.time}` : ''}
+                </span>
+              </div>
             )}
           </div>
           <div className="post-cover-actions">
@@ -335,8 +449,9 @@ function PostModal({ form, setForm, clients, projects, onSave, onDelete, onClose
               : 'Criar carrossel no editor e vincular ↗'}
           </button>
         )}
+        </div>
 
-        <div className="cal-modal-actions">
+        <div className="cal-modal-actions post-modal-actions">
           {form.id && (
             <button type="button" className="ghost-button danger" onClick={onDelete}>
               Excluir

@@ -1504,195 +1504,22 @@ img, video, canvas, svg { max-width: 100%; }
   .topbar { padding-left: 12px; padding-right: 12px; }
 }
 
-/* ================================================================
-   IDENTIDADE MB STUDIO "A DIAGONAL" — sidebar, topbar e dashboard.
-   A diagonal do monograma vira grafismo: assinatura na sidebar,
-   marcador inclinado na topbar, barras diagonais no hero da
-   dashboard e triângulo lima no canto dos cards de métrica.
-   Sem poluir: um toque por zona, sempre lima sobre preto/off-white.
-   ================================================================ */
-
-/* --- Sidebar: assinatura MB STUDIO + diagonal --- */
-.brand { position: relative; }
-.brand-mark {
-  width: 46px;
-  height: 46px;
-  border-radius: 12px;
-  border: 0;
-}
-.brand-text { min-width: 0; }
-.brand-name { font-size: 15px; letter-spacing: 0.01em; white-space: nowrap; }
-.brand-subtitle { letter-spacing: 0.24em; }
-/* Paralelogramo lima encostado na assinatura, no sentido do corte. */
-.brand-diagonal {
-  width: 10px;
-  height: 30px;
-  margin-left: 2px;
-  background: var(--lima);
-  clip-path: polygon(62% 0, 100% 0, 38% 100%, 0 100%);
-  flex-shrink: 0;
-}
-/* Fio sob a marca: lima com ponta diagonal, resto na borda. */
-.brand::after {
-  content: '';
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  bottom: 16px;
-  height: 3px;
-  background: linear-gradient(90deg, var(--lima) 0 44%, var(--border) 44% 100%);
-  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
-}
-/* Item ativo: barra inclinada em vez do fio reto. */
-.nav-pill { box-shadow: none; }
-.nav-pill::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 7px;
-  bottom: 7px;
-  width: 9px;
-  background: var(--lima);
-  clip-path: polygon(64% 0, 100% 0, 36% 100%, 0 100%);
-}
-.plan-card { position: relative; overflow: hidden; }
-.plan-card::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 34px;
-  height: 34px;
-  background: linear-gradient(45deg, transparent 50%, var(--lima) 50%);
-  opacity: 0.9;
-  pointer-events: none;
-}
-
-/* --- Topbar: fio diagonal + marcador inclinado --- */
-.topbar { position: relative; }
-.topbar::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: -1px;
-  width: 148px;
-  height: 2px;
-  background: linear-gradient(90deg, var(--lima), transparent);
-  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
-  pointer-events: none;
-}
-
-/* --- Dashboard: diagonal no hero, sem poluir --- */
-.welcome-ambient { overflow: visible; }
-.ambient-diagonal {
-  position: absolute;
-  right: 196px;
-  top: 72px;
-  width: 170px;
-  height: 118px;
-  background:
-    linear-gradient(115deg, transparent 46%, rgba(216, 255, 62, 0.5) 46%, rgba(216, 255, 62, 0.5) 49%, transparent 49%),
-    linear-gradient(115deg, transparent 60%, rgba(216, 255, 62, 0.22) 60%, rgba(216, 255, 62, 0.22) 62%, transparent 62%),
-    linear-gradient(115deg, transparent 72%, rgba(216, 255, 62, 0.12) 72%, rgba(216, 255, 62, 0.12) 73.5%, transparent 73.5%);
-  pointer-events: none;
-}
-/* Eyebrow ganha a barra inclinada da marca. */
-.eyebrow { display: flex; align-items: center; gap: 9px; }
-.eyebrow::before {
-  content: '';
-  width: 8px;
-  height: 13px;
-  background: var(--lima);
-  clip-path: polygon(58% 0, 100% 0, 42% 100%, 0 100%);
-  flex-shrink: 0;
-}
-.section-header .eyebrow { justify-content: flex-start; }
-/* Cards de métrica: triângulo lima no canto superior direito. */
-.stat-card { overflow: hidden; }
-.stat-card::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 22px;
-  height: 22px;
-  border-top-right-radius: 14px;
-  background: linear-gradient(45deg, transparent 50%, var(--lima) 50%);
-  pointer-events: none;
-}
-.stat-label { padding-right: 18px; }
-/* Rodapé assina com a diagonal. */
-.footer span:first-child {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-}
-.footer span:first-child::before {
-  content: '';
-  width: 8px;
-  height: 12px;
-  background: var(--lima);
-  clip-path: polygon(58% 0, 100% 0, 42% 100%, 0 100%);
-}
-/* Carregando: selo oficial + mono, centralizado na tela toda. */
-.auth-loading {
-  grid-column: 1 / -1;
-  place-self: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 18px;
-  padding: 24px;
-  text-align: center;
-}
-.auth-loading-seal { width: 96px; height: 96px; border-radius: 50%; display: block; }
-
-/* --- Mobile: header de marca com o triângulo do ícone --- */
+/* ---------- v23: cabeçalho mobile não some ao rolar ----------
+   Vídeo 18/12: rolando o Calendário, a topbar sumia e os filtros
+   atropelavam a barra de status. Causa: overflow-x hidden no body
+   (corrigido em index.css, virou clip) + topbar sem respiro de
+   safe-area fora do modo standalone. Aqui: sticky firme, fundo
+   sólido com blur e respiro do notch sempre. */
 @media (max-width: 820px) {
-  .sidebar {
-    position: relative;
-    overflow: hidden;
-  }
-  .sidebar::after {
-    content: '';
-    position: absolute;
-    right: 0;
+  .topbar {
+    position: sticky;
     top: 0;
-    bottom: 0;
-    width: 76px;
-    background: var(--lima);
-    clip-path: polygon(100% 0, 100% 100%, 0 100%);
-    pointer-events: none;
+    z-index: 40;
+    padding-top: calc(10px + env(safe-area-inset-top));
+    padding-bottom: 10px;
+    background: var(--bg);
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
   }
-  .brand { padding-bottom: 2px; z-index: 1; }
-  .brand::after { display: none; }
-  .brand-mark { width: 42px; height: 42px; }
-  .ambient-diagonal { display: none; }
-  /* Marcador da topbar vira a diagonal (era quadrado). */
-  .topbar .breadcrumb::before {
-    flex-basis: 9px;
-    width: 9px;
-    height: 13px;
-    clip-path: polygon(58% 0, 100% 0, 42% 100%, 0 100%);
-  }
-  /* Barra inferior: item ativo ganha a barra inclinada no topo. */
-  .mobile-nav-item.active::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 50%;
-    width: 22px;
-    height: 3px;
-    transform: translateX(-50%);
-    background: var(--lima);
-    clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
-  }
-}
-@media (max-width: 360px) {
-  .sidebar::after { width: 60px; }
-  .brand-name { font-size: 14px; }
-}
-
-@media (max-width: 480px) {
-  .stat-card::after { width: 17px; height: 17px; }
 }

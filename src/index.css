@@ -8,11 +8,6 @@
   --border: #262626;
   --border-strong: #383838;
   --danger: #ff6b5e;
-  /* Identidade MB Studio "A Diagonal": preto/off-white/lima são a
-     paleta; o lima como TEXTO no tema claro vira --lima-ink. */
-  --ink: #0a0a0a;
-  --paper: #f2f0eb;
-  --lima-ink: #435c00;
 
   --font-title: 'Syne', 'Inter', system-ui, sans-serif;
   --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -37,7 +32,10 @@ body {
   margin: 0;
   padding: 0;
   background: var(--bg);
-  overflow-x: hidden;
+  /* clip (não hidden): hidden cria contêiner de rolagem e quebra o
+     position: sticky da topbar no iOS — o cabeçalho sumia ao rolar
+     e o conteúdo atropelava a barra de status (vídeo 18/12). */
+  overflow-x: clip;
 }
 
 body {
@@ -84,15 +82,4 @@ img {
 ::selection {
   background: var(--lima);
   color: #0a0a0a;
-}
-
-/* Diagonal do monograma como grafismo reutilizável (paralelogramo
-   lima inclinado no mesmo sentido do corte do MB). */
-.diagonal-slash {
-  display: inline-block;
-  width: 9px;
-  height: 1em;
-  background: var(--lima);
-  clip-path: polygon(58% 0, 100% 0, 42% 100%, 0 100%);
-  vertical-align: -0.12em;
 }

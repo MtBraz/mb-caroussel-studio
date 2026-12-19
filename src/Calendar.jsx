@@ -405,7 +405,13 @@ function Calendar({ posts, clients, projects, onChangePosts, onOpenCarousel, foc
                   <span className="cal-selected-main">
                     <strong>{post.title}</strong>
                     <small>
-                      {[post.time, post.format, client?.name || 'Sem cliente', post.cta ? `CTA: ${post.cta}` : '']
+                      {[
+                        post.time,
+                        post.caption?.trim() ? 'Kit pronto ✓' : '',
+                        post.format,
+                        client?.name || 'Sem cliente',
+                        post.cta ? `CTA: ${post.cta}` : '',
+                      ]
                         .filter(Boolean)
                         .join(' · ')}
                     </small>
