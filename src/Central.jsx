@@ -88,25 +88,26 @@ function Central({
   return (
     <motion.div className="page-content central-page" variants={staggerContainer} initial="hidden" animate="show">
       <motion.section className={`central-hero${tab === 'central' ? '' : ' central-hero-compact'}`} variants={riseItem}>
-        <div className="central-hero-copy">
-          <div className="eyebrow">
-            {new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
-              .format(new Date())
-              .toUpperCase()}
+        <div className="central-hero-head">
+          <div className="eyebrow central-hero-date">
+            <span>
+              {new Intl.DateTimeFormat('pt-BR', { weekday: 'long' }).format(new Date()).toUpperCase()}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long' })
+                .format(new Date())
+                .toUpperCase()}
+            </span>
           </div>
           <h1>
-            {saudacao()}, <span className="central-hero-name">Matheus.</span>
+            <span className="central-hero-greeting">{saudacao()},</span>{' '}
+            <span className="central-hero-name">Matheus.</span>
           </h1>
+        </div>
+        <div className="central-hero-text">
           <p className="central-resumo">{resumoDoDia({ leads, proposals, posts, precisa })}</p>
           <p className="central-pose-label">{dia.label}</p>
-          <div className="central-hero-actions">
-            <button type="button" className="primary-button" onClick={() => setTab('novo')}>
-              <span>+</span> Novo post
-            </button>
-            <button type="button" className="ghost-button" onClick={() => setTab('pauta')}>
-              Ver pauta
-            </button>
-          </div>
         </div>
         <img
           className="central-capivara"
@@ -115,6 +116,14 @@ function Central({
           width="420"
           height="420"
         />
+        <div className="central-hero-actions">
+          <button type="button" className="primary-button" onClick={() => setTab('novo')}>
+            <span>+</span> Novo post
+          </button>
+          <button type="button" className="ghost-button" onClick={() => setTab('pauta')}>
+            Ver pauta
+          </button>
+        </div>
       </motion.section>
 
       <motion.nav className="central-tabs" variants={riseItem} aria-label="Áreas da central">
