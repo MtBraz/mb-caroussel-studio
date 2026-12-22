@@ -3,6 +3,7 @@ import { motion } from 'motion/react'
 import './Calendar.css'
 import './PostModal.css'
 import { CHECKLIST_SUGGESTIONS, POST_FORMATS, POST_STATUSES, postChecklist } from './posts'
+import { PLACAR_FIELDS } from './central'
 
 /* Capa do card: recorte central 4:3 + compressão JPEG com teto de
    tamanho, mesmo padrão da foto de perfil — a capa viaja no jsonb do
@@ -306,6 +307,44 @@ function PostModal({ form, setForm, clients, projects, onSave, onDelete, onClose
               </div>
             )
           })}
+        </div>
+
+        <div className="post-kit post-placar">
+          <div className="post-kit-head">
+            <span>Placar de 30 segundos</span>
+            <small>depois de postar, digita o que o Instagram mostrou — alimenta a central</small>
+          </div>
+          <div className="post-placar-grid">
+            {PLACAR_FIELDS.map(field => (
+              <label className="cal-field" key={field.key}>
+                <span>{field.label}</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  value={form.placar?.[field.key] ?? ''}
+                  onChange={event => {
+                    const raw = event.target.value
+                    setForm({
+                      ...form,
+                      placar: {
+                        ...(form.placar || {}),
+                        [field.key]: raw === '' ? null : Math.max(0, Number(raw) || 0),
+                        updatedAt: new Date().toISOString(),
+                      },
+                    })
+                  }}
+                  placeholder="—"
+                  aria-label={field.label}
+                />
+              </label>
+            ))}
+          </div>
+          <small className="post-placar-note">
+            {form.status === 'Postado'
+              ? 'Com placar preenchido, a central sugere a parte 2, a resposta ou o passo a passo.'
+              : 'Pode preencher depois: marca o post como Postado e volta aqui com os números.'}
+          </small>
         </div>
 
         <div className="cal-field">

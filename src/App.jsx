@@ -1,33 +1,35 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import './App.css'
-import { CountUp, FeedbackProvider } from './feedback'
+import { FeedbackProvider } from './feedback'
 import { riseItem, spotlightMove, staggerContainer, useFeedback } from './anim'
 import Clients from './Clients'
 import Editor from './Editor'
 import Leads from './Leads'
 import Captacao from './Captacao'
+import Central from './Central'
+import { centralState, precisaDeVoce } from './central'
 import { captacaoState, upsertCaptacao } from './captacao'
 import Calendar from './Calendar'
 import Production from './Production'
 import Notes from './Notes'
-import { NOTES_KEY, readNotes, recentNotes } from './notes'
-import { POSTS_KEY, POST_STATUSES, formatDayLabel, productionCounts, readPosts, toKey, upcomingPosts } from './posts'
+import { NOTES_KEY, readNotes } from './notes'
+import { POSTS_KEY, productionCounts, readPosts, toKey } from './posts'
 import Settings from './Settings'
 import Templates from './Templates'
 import Identity from './Identity'
 import { TEMPLATES_KEY, projectFromTemplate, readTemplates, templateFromProject } from './templates'
 import GlobalSearch from './GlobalSearch'
 import Approvals, { ApprovalCreateModal, ApprovalStatusChip } from './Approvals'
-import Proposals, { ProposalStatusChip } from './Proposals'
+import Proposals from './Proposals'
 import Finance from './Finance'
 import Contracts from './Contracts'
 import Management from './Management'
 import Briefings from './Briefings'
 import Calculator from './Calculator'
 import ThemeToggle from './ThemeToggle'
-import { LiveClock, NextPostCountdown } from './Clock'
-import { DaySummary, NotificationBell } from './Notifications'
+import { LiveClock } from './Clock'
+import { NotificationBell } from './Notifications'
 import { BRIEFINGS_KEY, processBriefingResponses, readBriefings, unseenBriefings, briefingTokenFromLocation } from './briefings'
 import { PACKAGES_KEY, readPackages } from './calculator'
 import {
@@ -39,24 +41,19 @@ import {
   notificationPermission,
   readNotificationState,
   saveNotificationState,
-  unreadCount as unreadNotificationCount,
 } from './notifications'
 import { CONTRACTS_KEY, readContracts } from './contracts'
 import { MANAGEMENT_KEY, RECEIPTS_KEY, SUBSCRIPTIONS_KEY, TIMELOGS_KEY, dueSoon, newReceipt, readManagement, readReceipts, readSubscriptions, readTimelogs, settingsItem } from './management'
 import {
   TRANSACTIONS_KEY,
   financeSuggestions,
-  periodRange,
   readTransactions,
-  summarize,
   todayKey as financeTodayKey,
 } from './finance'
 import {
   PROPOSALS_KEY,
-  proposalMetrics,
   proposalTotal,
   readProposals,
-  sortProposals,
 } from './proposals'
 import PublicApproval from './PublicApproval'
 import PublicBriefing from './PublicBriefing'
@@ -65,7 +62,6 @@ import {
   latestApprovalFor,
   processApprovalResponses,
   readApprovals,
-  sortApprovals,
   tokenFromLocation,
   unseenResponses,
 } from './approvals'
@@ -75,13 +71,8 @@ import {
   LEADS_KEY,
   applyStageChange,
   clientFromLead,
-  dueLeads,
   findClientForLead,
-  followUpState,
-  formatDateKey,
-  formatMoney,
   leadMetrics,
-  overdueDays,
   readLeads,
 } from './leads'
 
@@ -89,13 +80,14 @@ const CLIENTS_KEY = 'mb-carousel-clients'
 const PROJECTS_KEY = 'mb-carousel-projects'
 
 const navigation = [
-  { label: 'Workspace', items: ['Dashboard', 'Meus carrosséis', 'Calendário', 'Produção', 'Aprovações', 'Briefings', 'Notas', 'Clientes', 'Captação', 'Leads', 'Propostas', 'Calculadora', 'Contratos', 'Financeiro', 'Gestão'] },
+  { label: 'Workspace', items: ['Central', 'Pauta', 'Meus carrosséis', 'Calendário', 'Produção', 'Aprovações', 'Briefings', 'Notas', 'Clientes', 'Captação', 'Leads', 'Propostas', 'Calculadora', 'Contratos', 'Financeiro', 'Gestão'] },
   { label: 'Criação', items: ['Novo carrossel', 'Biblioteca de templates', 'Identidade visual'] },
   { label: 'Sistema', items: ['Configurações'] },
 ]
 
 const icons = {
-  Dashboard: '◫',
+  Central: '◫',
+  Pauta: '✦',
   'Meus carrosséis': '▤',
   Calendário: '▦',
   Produção: '▥',
@@ -120,7 +112,9 @@ const icons = {
 // Nome curto da tela pra topbar mobile (preenche o espaço à esquerda
 // sem espremer busca/relógio/tema/sino/avatar). Desktop usa o breadcrumb.
 const shortPageNames = {
-  Dashboard: 'Início',
+  Central: 'Central',
+  Pauta: 'Pauta',
+  'Novo post': 'Novo post',
   'Meus carrosséis': 'Carrosséis',
   'Novo carrossel': 'Novo',
   'Biblioteca de templates': 'Biblioteca',
@@ -179,7 +173,7 @@ function statusClass(status) {
 
 function AppShell({ session, onSignOut }) {
   const { toast } = useFeedback()
-  const [active, setActive] = useState('Dashboard')
+  const [active, setActive] = useState('Central')
   const [clients, setClients] = useState(() => readStorage(CLIENTS_KEY))
   const [projects, setProjects] = useState(() => readStorage(PROJECTS_KEY))
   const [leads, setLeads] = useState(() => readLeads())
@@ -1186,13 +1180,10 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
     .toUpperCase()
 
   const crm = leadMetrics(leads)
+  const centralPrecisa = precisaDeVoce({ leads, proposals, posts, ideas: centralState(management).ideas })
+  const ideiasSemAngulo = centralState(management).ideas.filter(idea => !idea.angle).length
   const production = productionCounts(posts)
-  const dueToday = dueLeads(leads)
-  const completed = projects.filter(p => p.status === 'Concluído').length
-  const inProgress = projects.filter(p => p.status === 'Em edição').length
   const unseenApprovalCount = unseenResponses(approvals).length
-  const proposalStats = proposalMetrics(proposals)
-  const financeMonth = summarize(transactions, periodRange('mes', financeTodayKey()))
   const financeSuggestionCount = financeSuggestions({ proposals, leads, transactions }).length
   const dueSoonCount = dueSoon({ transactions, subscriptions, receipts }).length
   const unseenBriefingCount = unseenBriefings(briefings).length
@@ -1205,7 +1196,6 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
     leads, posts, transactions, subscriptions, receipts,
     briefings, approvals, contracts, clients,
   })
-  const unreadNotifCount = unreadNotificationCount(notifications, notifState)
   const notifSignature = notifications.map(item => item.id).join('|')
   useEffect(() => {
     if (!initialSyncDone.current) return
@@ -1230,6 +1220,15 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
     setMoreOpen(false)
     setEditingId(null)
     setActive(page)
+  }
+  // Central (v25): item da fila cai na tela certa, já abrindo o registro.
+  function navigateFromCentral(target) {
+    setMoreOpen(false)
+    setEditingId(null)
+    if (target.focusType && target.focusId) {
+      setFocusItem({ type: target.focusType, id: target.focusId, nonce: Date.now() })
+    }
+    setActive(target.page)
   }
   const sortedProjects = [...projects].sort(
     (a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0),
@@ -1359,505 +1358,6 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
     )
   }
 
-  function renderDashboard() {
-    return (
-      <motion.div
-        className="page-content"
-        variants={staggerContainer}
-        initial="hidden"
-        animate="show"
-      >
-        <motion.section className="welcome welcome-ambient" variants={riseItem}>
-          <div className="ambient" aria-hidden="true">
-            <span className="ambient-orbit" />
-            <span className="ambient-halftone" />
-          </div>
-          <div className="welcome-copy">
-            <div className="eyebrow">{todayLabel}</div>
-            <h1>
-              Seu estúdio{' '}
-              <span className="grifo">
-                <motion.span
-                  className="grifo-bar"
-                  initial={{ scaleX: 0 }}
-                  animate={{ scaleX: 1 }}
-                  transition={{ delay: 0.4, duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                />
-                <span className="grifo-text">criativo.</span>
-              </span>
-            </h1>
-            <p>Do gancho ao PNG exportado em 1080×1350, na identidade de cada cliente.</p>
-          </div>
-          <motion.button
-            className="primary-button"
-            onClick={createProject}
-            whileTap={{ scale: 0.98 }}
-          >
-            <span>+</span> Novo carrossel
-          </motion.button>
-        </motion.section>
-
-        <motion.section className="stats-grid" variants={staggerContainer}>
-          <motion.div
-            className="stat-card spotlight"
-            variants={riseItem}
-            whileHover={{ y: -4 }}
-            onMouseMove={spotlightMove}
-          >
-            <div className="stat-label">CARROSSÉIS <span>↗</span></div>
-            <div className="stat-number">
-              <CountUp value={projects.length} />
-            </div>
-            <div className="stat-foot">Projetos salvos na sua conta</div>
-          </motion.div>
-          <motion.div
-            className="stat-card spotlight"
-            variants={riseItem}
-            whileHover={{ y: -4 }}
-            onMouseMove={spotlightMove}
-          >
-            <div className="stat-label">CONCLUÍDOS <span>✓</span></div>
-            <div className="stat-number">
-              <CountUp value={completed} />
-            </div>
-            <div className="stat-foot">Prontos para publicar</div>
-          </motion.div>
-          <motion.div
-            className="stat-card spotlight"
-            variants={riseItem}
-            whileHover={{ y: -4 }}
-            onMouseMove={spotlightMove}
-          >
-            <div className="stat-label">EM EDIÇÃO <span>◷</span></div>
-            <div className="stat-number">
-              <CountUp value={inProgress} />
-            </div>
-            <div className="stat-foot">Projetos em andamento</div>
-          </motion.div>
-          <motion.div
-            className="stat-card spotlight"
-            variants={riseItem}
-            whileHover={{ y: -4 }}
-            onMouseMove={spotlightMove}
-          >
-            <div className="stat-label">CLIENTES <span>◈</span></div>
-            <div className="stat-number">
-              <CountUp value={clients.length} />
-            </div>
-            <div className="stat-foot">Marcas cadastradas</div>
-          </motion.div>
-        </motion.section>
-
-        <motion.section className="crm-section" variants={riseItem}>
-          <div className="section-header">
-            <div>
-              <div className="eyebrow">RESUMO DO DIA{unreadNotifCount > 0 ? ` · ${unreadNotifCount} NÃO LIDA(S)` : ''}</div>
-              <h2>Pedindo atenção</h2>
-            </div>
-          </div>
-          <DaySummary
-            notifications={notifications}
-            state={notifState}
-            onNavigate={navigateFromNotification}
-            onMarkRead={id => updateNotifState(markNotificationRead(notifState, id))}
-          />
-        </motion.section>
-
-        <motion.section className="crm-section" variants={riseItem}>
-          <div className="section-header">
-            <div>
-              <div className="eyebrow">CRM · FOLLOW-UP</div>
-              <h2>Follow-up de hoje</h2>
-            </div>
-            <button className="text-button" onClick={() => setActive('Leads')}>
-              Abrir Leads <span className="btn-arrow">↗</span>
-            </button>
-          </div>
-
-          <div className="stats-grid crm-stats">
-            <div className="stat-card spotlight" onMouseMove={spotlightMove}>
-              <div className="stat-label">LEADS NO FUNIL <span>◎</span></div>
-              <div className="stat-number">
-                <CountUp value={crm.inFunnel} />
-              </div>
-              <div className="stat-foot">Novo + Conversando + Proposta</div>
-            </div>
-            <div className="stat-card spotlight" onMouseMove={spotlightMove}>
-              <div className="stat-label">EM NEGOCIAÇÃO <span>R$</span></div>
-              <div className="stat-number stat-number-money">
-                {formatMoney(crm.pipelineValue)}
-              </div>
-              <div className="stat-foot">Valor potencial do funil aberto</div>
-            </div>
-            <div className="stat-card spotlight" onMouseMove={spotlightMove}>
-              <div className="stat-label">FOLLOW-UP HOJE <span>◷</span></div>
-              <div className="stat-number">
-                <CountUp value={crm.dueToday} />
-              </div>
-              <div className="stat-foot">Vencidos + vencendo hoje</div>
-            </div>
-            <div className="stat-card spotlight" onMouseMove={spotlightMove}>
-              <div className="stat-label">CONVERSÃO DO MÊS <span>✓</span></div>
-              <div className="stat-number">
-                {crm.conversion === null ? '—' : `${crm.conversion}%`}
-              </div>
-              <div className="stat-foot">
-                {crm.closedThisMonth} fechado(s) de {crm.createdThisMonth} lead(s) do mês
-              </div>
-            </div>
-          </div>
-
-          {dueToday.length > 0 ? (
-            <div className="followup-list">
-              {dueToday.map(lead => (
-                <button
-                  key={lead.id}
-                  type="button"
-                  className="followup-row"
-                  onClick={() => setActive('Leads')}
-                >
-                  <span className="followup-name">
-                    <strong>{lead.name}</strong>
-                    <small>
-                      {lead.stage}
-                      {lead.origin ? ` · ${lead.origin}` : ''}
-                      {lead.service ? ` · ${lead.service}` : ''}
-                    </small>
-                  </span>
-                  <span
-                    className={`followup-when ${followUpState(lead) === 'overdue' ? 'overdue' : 'today'}`}
-                  >
-                    {followUpState(lead) === 'overdue'
-                      ? `VENCIDO HÁ ${overdueDays(lead)} ${overdueDays(lead) === 1 ? 'DIA' : 'DIAS'}`
-                      : `HOJE · ${formatDateKey(lead.nextFollowUp)}`}
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="followup-empty">
-              {leads.length === 0
-                ? 'Nenhum lead cadastrado ainda. Quando o primeiro comentário virar conversa, cadastra em Leads e o follow-up se organiza sozinho.'
-                : 'Nada vencendo hoje. Funil em dia — próximo follow-up aparece aqui quando chegar a data.'}
-            </div>
-          )}
-        </motion.section>
-
-
-        <motion.section className="crm-section" variants={riseItem}>
-          <div className="section-header">
-            <div>
-              <div className="eyebrow">CALENDÁRIO · PRÓXIMOS 7 DIAS</div>
-              <h2>Próximos posts</h2>
-              <NextPostCountdown posts={posts} />
-            </div>
-            <button className="text-button" onClick={() => setActive('Calendário')}>
-              Abrir Calendário <span className="btn-arrow">↗</span>
-            </button>
-          </div>
-          {upcomingPosts(posts).length > 0 ? (
-            <div className="followup-list">
-              {upcomingPosts(posts).map(post => (
-                <button
-                  key={post.id}
-                  type="button"
-                  className="followup-row"
-                  onClick={() => setActive('Calendário')}
-                >
-                  <span className="followup-name">
-                    <strong>{post.title}</strong>
-                    <small>
-                      {[post.format, clients.find(c => c.id === post.clientId)?.name || 'Sem cliente', post.status, post.cta ? `CTA: ${post.cta}` : '']
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </small>
-                  </span>
-                  <span className="followup-when today">
-                    {formatDayLabel(post.date).toUpperCase()}{post.time ? ` · ${post.time}` : ''}
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="followup-empty">
-              Nenhum post nos próximos 7 dias. Agenda no Calendário e ele aparece aqui.
-            </div>
-          )}
-        </motion.section>
-
-        <motion.section className="crm-section" variants={riseItem}>
-          <div className="section-header">
-            <div>
-              <div className="eyebrow">PRODUÇÃO · QUADRO</div>
-              <h2>Produção</h2>
-            </div>
-            <button className="text-button" onClick={() => setActive('Produção')}>
-              Abrir Quadro <span className="btn-arrow">↗</span>
-            </button>
-          </div>
-          <div className="prod-summary">
-            {POST_STATUSES.map(status => (
-              <button
-                key={status}
-                type="button"
-                className="prod-summary-card"
-                onClick={() => setActive('Produção')}
-              >
-                <span>{status}</span>
-                <strong>{production.counts[status]}</strong>
-              </button>
-            ))}
-          </div>
-          {production.overdue > 0 && (
-            <button
-              type="button"
-              className="prod-overdue-alert"
-              onClick={() => setActive('Produção')}
-            >
-              ⚠ {production.overdue} post(s) atrasado(s) — abre o quadro e destrava.
-            </button>
-          )}
-        </motion.section>
-
-        <motion.section className="crm-section" variants={riseItem}>
-          <div className="section-header">
-            <div>
-              <div className="eyebrow">NOTAS · MEMÓRIA DO ESTÚDIO</div>
-              <h2>Notas recentes</h2>
-            </div>
-            <button className="text-button" onClick={() => setActive('Notas')}>
-              Abrir Notas <span className="btn-arrow">↗</span>
-            </button>
-          </div>
-          {recentNotes(notes).length > 0 ? (
-            <div className="followup-list">
-              {recentNotes(notes).map(note => (
-                <button
-                  key={note.id}
-                  type="button"
-                  className="followup-row"
-                  onClick={() => setActive('Notas')}
-                >
-                  <span className="followup-name">
-                    <strong>{note.pinned ? '★ ' : ''}{note.title}</strong>
-                    <small>
-                      {[note.type, clients.find(c => c.id === note.clientId)?.name || 'Sem cliente', (note.tags || []).map(tag => `#${tag}`).join(' ')]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </small>
-                  </span>
-                  <span className="followup-when today">
-                    {formatDate(note.updatedAt || note.createdAt).toUpperCase()}
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="followup-empty">
-              Nenhuma nota ainda. Cria o briefing de um cliente ou captura uma ideia em Notas.
-            </div>
-          )}
-        </motion.section>
-
-        <motion.section className="crm-section" variants={riseItem}>
-          <div className="section-header">
-            <div>
-              <div className="eyebrow">APROVAÇÕES · PORTAL DO CLIENTE</div>
-              <h2>Aprovações{unseenApprovalCount > 0 ? ` (${unseenApprovalCount} nova${unseenApprovalCount === 1 ? '' : 's'})` : ''}</h2>
-            </div>
-            <button className="text-button" onClick={() => setActive('Aprovações')}>
-              Abrir Aprovações <span className="btn-arrow">↗</span>
-            </button>
-          </div>
-          {approvals.length > 0 ? (
-            <div className="followup-list">
-              {sortApprovals(approvals).slice(0, 4).map(approval => (
-                <button
-                  key={approval.id}
-                  type="button"
-                  className="followup-row"
-                  onClick={() => setActive('Aprovações')}
-                >
-                  <span className="followup-name">
-                    <strong>{approval.title}</strong>
-                    <small>
-                      {approval.clientName}
-                      {approval.response?.comment?.trim()
-                        ? ` · “${approval.response.comment.trim().slice(0, 80)}”`
-                        : ''}
-                    </small>
-                  </span>
-                  <ApprovalStatusChip approval={approval} />
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="followup-empty">
-              Nenhum link de aprovação gerado ainda. Abre um carrossel e clica em "Pedir
-              aprovação" — o cliente responde pelo link, sem login, e a resposta cai aqui.
-            </div>
-          )}
-        </motion.section>
-
-        <motion.section className="crm-section" variants={riseItem}>
-          <div className="section-header">
-            <div>
-              <div className="eyebrow">COMERCIAL · PROPOSTAS</div>
-              <h2>Propostas</h2>
-            </div>
-            <button className="text-button" onClick={() => setActive('Propostas')}>
-              Abrir Propostas <span className="btn-arrow">↗</span>
-            </button>
-          </div>
-          <div className="stats-grid crm-stats">
-            <button
-              type="button"
-              className="stat-card spotlight stat-card-button"
-              onMouseMove={spotlightMove}
-              onClick={() => setActive('Propostas')}
-            >
-              <div className="stat-label">EM NEGOCIAÇÃO <span>R$</span></div>
-              <div className="stat-number stat-number-money">
-                {formatMoney(proposalStats.negotiatingTotal)}
-              </div>
-              <div className="stat-foot">
-                {proposalStats.negotiatingCount} proposta(s) enviada(s)
-                {proposalStats.expiringSoonCount > 0
-                  ? ` · ${proposalStats.expiringSoonCount} expirando em até 7 dias`
-                  : ''}
-              </div>
-            </button>
-            <button
-              type="button"
-              className="stat-card spotlight stat-card-button"
-              onMouseMove={spotlightMove}
-              onClick={() => setActive('Propostas')}
-            >
-              <div className="stat-label">APROVADAS NO MÊS <span>✓</span></div>
-              <div className="stat-number stat-number-money">
-                {formatMoney(proposalStats.approvedThisMonth.total)}
-              </div>
-              <div className="stat-foot">
-                {proposalStats.approvedThisMonth.count} proposta(s) aprovada(s) no mês
-              </div>
-            </button>
-            <button
-              type="button"
-              className="stat-card spotlight stat-card-button"
-              onMouseMove={spotlightMove}
-              onClick={() => setActive('Propostas')}
-            >
-              <div className="stat-label">RASCUNHOS <span>✎</span></div>
-              <div className="stat-number">
-                <CountUp value={proposalStats.draftCount} />
-              </div>
-              <div className="stat-foot">Começadas e ainda não enviadas</div>
-            </button>
-          </div>
-          {proposals.length > 0 ? (
-            <div className="followup-list">
-              {sortProposals(proposals).slice(0, 4).map(proposal => (
-                <button
-                  key={proposal.id}
-                  type="button"
-                  className="followup-row"
-                  onClick={() => setActive('Propostas')}
-                >
-                  <span className="followup-name">
-                    <strong>{proposal.title || 'Proposta sem título'}</strong>
-                    <small>
-                      {proposal.clientName}
-                      {proposal.company ? ` · ${proposal.company}` : ''} ·{' '}
-                      {formatMoney(proposalTotal(proposal))}
-                    </small>
-                  </span>
-                  <ProposalStatusChip proposal={proposal} />
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="followup-empty">
-              Nenhuma proposta ainda. Cria direto do card de um lead em Leads (botão "Criar
-              proposta") ou avulsa em Propostas — sai PDF na identidade MB e texto pro WhatsApp.
-            </div>
-          )}
-        </motion.section>
-
-        <motion.section className="crm-section" variants={riseItem}>
-          <div className="section-header">
-            <div>
-              <div className="eyebrow">FINANCEIRO · ESTE MÊS</div>
-              <h2>Financeiro</h2>
-            </div>
-            <button className="text-button" onClick={() => setActive('Financeiro')}>
-              Abrir Financeiro <span className="btn-arrow">↗</span>
-            </button>
-          </div>
-          <div className="stats-grid crm-stats">
-            <button
-              type="button"
-              className="stat-card spotlight stat-card-button"
-              onMouseMove={spotlightMove}
-              onClick={() => setActive('Financeiro')}
-            >
-              <div className="stat-label">FATURAMENTO DO MÊS <span>R$</span></div>
-              <div className="stat-number stat-number-money">{formatMoney(financeMonth.received)}</div>
-              <div className="stat-foot">{financeMonth.receivedCount} receita(s) recebida(s)</div>
-            </button>
-            <button
-              type="button"
-              className="stat-card spotlight stat-card-button"
-              onMouseMove={spotlightMove}
-              onClick={() => setActive('Financeiro')}
-            >
-              <div className="stat-label">LUCRO REALIZADO <span>✓</span></div>
-              <div className="stat-number stat-number-money">{formatMoney(financeMonth.profit)}</div>
-              <div className="stat-foot">recebido − {formatMoney(financeMonth.paid)} pago</div>
-            </button>
-            <button
-              type="button"
-              className="stat-card spotlight stat-card-button"
-              onMouseMove={spotlightMove}
-              onClick={() => setActive('Financeiro')}
-            >
-              <div className="stat-label">A RECEBER NO MÊS <span>◷</span></div>
-              <div className="stat-number stat-number-money">{formatMoney(financeMonth.receivable)}</div>
-              <div className="stat-foot">
-                {financeMonth.receivableCount} pendente(s)
-                {financeMonth.overdueReceivable > 0
-                  ? ` · ${formatMoney(financeMonth.overdueReceivable)} atrasado`
-                  : ''}
-                {financeSuggestionCount > 0
-                  ? ` · ${financeSuggestionCount} receita(s) pra lançar`
-                  : ''}
-              </div>
-            </button>
-          </div>
-        </motion.section>
-
-        <motion.section className="projects-section" variants={riseItem}>
-          <div className="section-header">
-            <div>
-              <div className="eyebrow">SEU TRABALHO</div>
-              <h2>Projetos recentes</h2>
-            </div>
-            {projects.length > 0 && (
-              <button className="text-button" onClick={() => setActive('Meus carrosséis')}>
-                Ver todos <span className="btn-arrow">↗</span>
-              </button>
-            )}
-          </div>
-          {renderProjectList(sortedProjects.slice(0, 5))}
-        </motion.section>
-
-        <motion.footer className="footer" variants={riseItem}>
-          <span>MB CAROUSEL STUDIO © {new Date().getFullYear()}</span>
-          <span>1080×1350 · PRONTO PRA POSTAR</span>
-        </motion.footer>
-      </motion.div>
-    )
-  }
-
   function renderMyCarousels() {
     return (
       <motion.div
@@ -1922,6 +1422,16 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                     )}
                     <span className="nav-icon">{icons[item]}</span>
                     <span className="nav-label">{item}</span>
+                    {item === 'Central' && centralPrecisa.length > 0 && (
+                      <span className="nav-badge" aria-label={`${centralPrecisa.length} decisão(ões) esperando você`}>
+                        {centralPrecisa.length}
+                      </span>
+                    )}
+                    {item === 'Pauta' && ideiasSemAngulo > 0 && (
+                      <span className="nav-badge" aria-label={`${ideiasSemAngulo} ideia(s) esperando ângulo`}>
+                        {ideiasSemAngulo}
+                      </span>
+                    )}
                     {item === 'Produção' && production.overdue > 0 && (
                       <span
                         className="nav-badge"
@@ -2289,8 +1799,19 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             onChangeClients={applyClients}
             onGoClients={() => setActive('Clientes')}
           />
-        ) : active === 'Dashboard' ? (
-          renderDashboard()
+        ) : active === 'Central' || active === 'Pauta' || active === 'Novo post' ? (
+          <Central
+            key={active}
+            initialTab={active === 'Pauta' ? 'pauta' : active === 'Novo post' ? 'novo' : 'central'}
+            leads={leads}
+            proposals={proposals}
+            posts={posts}
+            management={management}
+            onChangeManagement={applyManagement}
+            onChangePosts={applyPosts}
+            onNavigate={navigateFromCentral}
+            toast={toast}
+          />
         ) : (
           renderMyCarousels()
         )}
@@ -2332,7 +1853,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                 <span className="mobile-nav-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.8-3.8" /></svg></span>
                 <span>Buscar</span>
               </button>
-              {['Captação', 'Financeiro', 'Gestão', 'Contratos', 'Propostas', 'Calculadora', 'Briefings', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações'].map(
+              {['Calendário', 'Produção', 'Clientes', 'Captação', 'Financeiro', 'Gestão', 'Contratos', 'Propostas', 'Calculadora', 'Briefings', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações'].map(
                 item => (
                   <button
                     key={item}
@@ -2363,15 +1884,13 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
       </AnimatePresence>
       <nav className="mobile-nav" aria-label="Navegação principal">
         {[
-          { page: 'Dashboard', label: 'Início' },
-          { page: 'Calendário', label: 'Agenda' },
-          { page: 'Produção', label: 'Quadro' },
-          { page: null, label: 'Novo' },
-          { page: 'Clientes', label: 'Clientes' },
+          { page: 'Central', label: 'Central' },
+          { page: 'Pauta', label: 'Pauta' },
+          { page: null, label: 'Novo post' },
           { page: 'Leads', label: 'Leads' },
           { page: 'Mais', label: 'Mais' },
         ].map(item => {
-          const morePages = ['Captação', 'Financeiro', 'Gestão', 'Contratos', 'Propostas', 'Calculadora', 'Briefings', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações']
+          const morePages = ['Calendário', 'Produção', 'Clientes', 'Captação', 'Financeiro', 'Gestão', 'Contratos', 'Propostas', 'Calculadora', 'Briefings', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações']
           const isActive =
             item.page === 'Mais'
               ? morePages.includes(active) && !editingProject
@@ -2382,13 +1901,13 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
               type="button"
               className={`mobile-nav-item ${isActive ? 'active' : ''} ${item.page ? '' : 'mobile-nav-new'}`}
               aria-current={isActive ? 'page' : undefined}
-              aria-label={item.page ? item.page : 'Novo carrossel'}
+              aria-label={item.page ? item.page : 'Novo post'}
               onClick={() =>
                 item.page === 'Mais'
                   ? setMoreOpen(true)
                   : item.page
                     ? selectPage(item.page)
-                    : createProject()
+                    : selectPage('Novo post')
               }
             >
               <span className="mobile-nav-icon">
@@ -2400,12 +1919,20 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                   {crm.dueToday}
                 </span>
               )}
-              {item.page === 'Produção' && production.overdue > 0 && (
+              {item.page === 'Central' && centralPrecisa.length > 0 && (
                 <span
                   className="mobile-nav-badge"
-                  aria-label={`${production.overdue} post(s) atrasado(s)`}
+                  aria-label={`${centralPrecisa.length} decisão(ões) esperando você`}
                 >
-                  {production.overdue}
+                  {centralPrecisa.length}
+                </span>
+              )}
+              {item.page === 'Pauta' && ideiasSemAngulo > 0 && (
+                <span
+                  className="mobile-nav-badge"
+                  aria-label={`${ideiasSemAngulo} ideia(s) esperando ângulo`}
+                >
+                  {ideiasSemAngulo}
                 </span>
               )}
               {item.page === 'Mais' && unseenApprovalCount + unseenBriefingCount > 0 && (

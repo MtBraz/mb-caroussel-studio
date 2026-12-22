@@ -407,3 +407,26 @@ html[data-theme='light'] .post-kit-copy:hover:not(:disabled) {
   font-size: clamp(17px, 4.8vw, 24px);
   -webkit-line-clamp: 2;
 }
+
+/* Placar manual (v25): 5 números no card, grade que não estoura no iPhone. */
+.post-placar-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.post-placar-note {
+  color: var(--mute);
+  line-height: 1.45;
+}
+
+.post-placar-grid > label:last-child {
+  grid-column: span 2;
+}
+@media (min-width: 640px) {
+  .post-placar-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .post-placar-grid > label:last-child {
+    grid-column: auto;
+  }
+}

@@ -408,6 +408,11 @@ function Calendar({ posts, clients, projects, onChangePosts, onOpenCarousel, foc
                       {[
                         post.time,
                         post.caption?.trim() ? 'Kit pronto ✓' : '',
+                        post.status === 'Postado'
+                          ? post.placar && Object.values(post.placar).some(v => v !== null && v !== '' && typeof v === 'number')
+                            ? 'Placar ✓'
+                            : 'Sem placar'
+                          : '',
                         post.format,
                         client?.name || 'Sem cliente',
                         post.cta ? `CTA: ${post.cta}` : '',

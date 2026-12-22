@@ -5,6 +5,9 @@
    e projectId (carrossel vinculado ou ''). Desde a v23, kit de postagem
    no próprio post: caption (legenda), pinnedComment (comentário fixado)
    e directScript (roteiro do Direct) — texto livre, opcional, viaja no
+   mesmo jsonb. Desde a v25, placar manual no próprio post:
+   {reach, keywordComments, saves, directs, diagnostics, updatedAt},
+   digitado por ele depois de postar — opcional, viaja no
    mesmo jsonb (nuvem + backup), sem SQL novo. Campos novos são opcionais:
    posts antigos sem eles funcionam normalmente. Calendário e quadro leem
    e escrevem a MESMA coleção — mudou num, reflete no outro. */
@@ -127,6 +130,7 @@ export function emptyPostForm(dateKey, status = 'Ideia') {
     pinnedComment: '',
     directScript: '',
     checklist: [],
+    placar: null,
     cover: null,
     projectId: '',
   }
