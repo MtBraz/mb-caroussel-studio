@@ -664,7 +664,7 @@ function NovoPost({ seed, posts, onChangePosts, onNavigate, toast }) {
         rascunho.pillar ? `Pilar: ${rascunho.pillar}` : '',
         rascunho.angle ? `Ângulo: ${rascunho.angle}` : '',
         ehLink ? `Referência: ${entrada.trim()}` : '',
-        capaEscolhida ? `Capa real do banco de 20: nº ${capaEscolhida.n} ${capaEscolhida.dominantWord} (CTA ${capaEscolhida.cta})` : '',
+        capaEscolhida ? `Capa real do banco de 40: nº ${capaEscolhida.n} ${capaEscolhida.dominantWord} (CTA ${capaEscolhida.cta})` : '',
         `Roteiro aprovado na central:\n${rascunho.roteiro}`,
       ]
         .filter(Boolean)
@@ -748,7 +748,7 @@ function NovoPost({ seed, posts, onChangePosts, onNavigate, toast }) {
             </label>
           </div>
           <div className="central-field">
-            <span>Capa real do banco de 20 (opcional)</span>
+            <span>Capa real do banco de 40 (opcional)</span>
             <BibliotecaCapas value={coverId} onChange={escolherCapa} permitirLimpar compacta />
           </div>
           {capaEscolhida && (

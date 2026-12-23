@@ -94,7 +94,7 @@ export function palavraDominante(titulo, salva = '') {
   return [...palavras].sort((a, b) => b.length - a.length)[0].toUpperCase()
 }
 
-/* Banco de 20 capas REAIS aprovadas (v5, 19/12; a 03 é a capa da
+/* Banco de 40 capas REAIS aprovadas (01–20 v5, 19/12, a 03 é a capa da
    final-v10 aprovada). Metadados aqui (leves, sempre carregados);
    as imagens otimizadas moram em capasBanco20.js e só entram por
    import dinâmico quando a criação abre — PWA não carrega 1,6 MB
@@ -122,6 +122,26 @@ export const BANCO20_CAPAS = [
   { n: 18, coverId: 'capa-18-erros-perfil', slug: 'erros-perfil', pillar: 'Branding', dominantWord: '5 ERROS', subtitle: 'no perfil que afastam clientes antes do Direct.', cta: 'ERROS', category: 'Branding', bg: '#F2F0EB', accent: '#D8FF3E', title: '5 erros que afastam cliente antes do Direct', angle: 'O nº 2 é clássico' },
   { n: 19, coverId: 'capa-19-checklist-perfil', slug: 'checklist-perfil', pillar: 'Branding', dominantWord: 'PERFIL', subtitle: 'Bio, capa e destaques: o essencial para vender.', cta: 'PERFIL', category: 'Checklist', bg: '#D8FF3E', accent: '#0A0A0A', title: 'Perfil que vende em 15 minutos de ajuste', angle: 'Salva pra fazer' },
   { n: 20, coverId: 'capa-20-diagnostico', slug: 'diagnostico', pillar: 'Bastidor e venda', dominantWord: 'ANÁLISE', subtitle: 'O que vejo no seu perfil — e por onde começar.', cta: 'ANALISE', category: 'Diagnóstico', bg: '#0A0A0A', accent: '#D8FF3E', title: 'O que o Matheus analisa no diagnóstico gratuito do perfil', angle: 'No Direct' },
+  { n: 21, coverId: 'capa-21-preco', slug: 'preco', pillar: 'Bastidor e venda', dominantWord: '3 FRASES', subtitle: 'para falar de preço sem pedir desculpa.', cta: 'PRECO', category: 'Vendas', bg: '#0A0A0A', accent: '#D8FF3E', title: 'Falar de preço sem travar e sem pedir desculpa', angle: 'Sem travar' },
+  { n: 22, coverId: 'capa-22-whatsapp', slug: 'whatsapp', pillar: 'Bastidor e venda', dominantWord: '5 MENSAGENS', subtitle: 'que fazem a conversa andar.', cta: 'ZAP', category: 'Vendas', bg: '#D8FF3E', accent: '#0A0A0A', title: 'Mensagens de WhatsApp que fazem a conversa andar', angle: 'Copia e adapta' },
+  { n: 23, coverId: 'capa-23-prova-social', slug: 'prova-social', pillar: 'Branding', dominantWord: '4 PROVAS', subtitle: 'sociais que ajudam o cliente a decidir.', cta: 'PROVA', category: 'Branding', bg: '#F2F0EB', accent: '#D8FF3E', title: 'Prova social honesta que ajuda o cliente a decidir', angle: 'Confiança' },
+  { n: 24, coverId: 'capa-24-stories', slug: 'stories', pillar: 'IA aplicada', dominantWord: '7 STORIES', subtitle: 'para vender sem parecer chato.', cta: 'STORY', category: 'Conteúdo', bg: '#0A0A0A', accent: '#D8FF3E', title: 'Sequência de stories pra vender sem parecer chato', angle: 'Todo dia' },
+  { n: 25, coverId: 'capa-25-gancho-reel', slug: 'gancho-reel', pillar: 'IA aplicada', dominantWord: '3 GANCHOS', subtitle: 'de Reel que param o dedo.', cta: 'GANCHO', category: 'Conteúdo', bg: '#D8FF3E', accent: '#0A0A0A', title: 'Primeiros segundos de Reel que param o dedo', angle: 'Primeiros segundos' },
+  { n: 26, coverId: 'capa-26-legenda', slug: 'legenda', pillar: 'IA aplicada', dominantWord: '5 LEGENDAS', subtitle: 'prontas para ajustar ao teu nicho.', cta: 'LEGENDA', category: 'Conteúdo', bg: '#F2F0EB', accent: '#D8FF3E', title: 'Legendas prontas pra adaptar ao nicho', angle: 'Copia e adapta' },
+  { n: 27, coverId: 'capa-27-oferta', slug: 'oferta', pillar: 'Bastidor e venda', dominantWord: '1 OFERTA', subtitle: 'clara vale mais que dez serviços soltos.', cta: 'OFERTA', category: 'Vendas', bg: '#0A0A0A', accent: '#D8FF3E', title: 'Oferta clara vale mais que dez serviços soltos', angle: 'Clareza' },
+  { n: 28, coverId: 'capa-28-nicho', slug: 'nicho', pillar: 'Branding', dominantWord: 'NICHO', subtitle: 'quem fala com todo mundo, some no feed.', cta: 'NICHO', category: 'Branding', bg: '#D8FF3E', accent: '#0A0A0A', title: 'Escolher um público pra ser lembrado por ele', angle: 'Foco' },
+  { n: 29, coverId: 'capa-29-diferenca', slug: 'diferenca', pillar: 'Branding', dominantWord: 'DIFERENÇA', subtitle: '3 jeitos de sair do igual.', cta: 'DIFERENCA', category: 'Branding', bg: '#F2F0EB', accent: '#D8FF3E', title: 'Se diferenciar sem baixar preço', angle: 'Sem baixar preço' },
+  { n: 30, coverId: 'capa-30-logo', slug: 'logo', pillar: 'Branding', dominantWord: 'LOGO', subtitle: 'bonito não é marca pronta.', cta: 'LOGO', category: 'Branding', bg: '#0A0A0A', accent: '#D8FF3E', title: 'Logo bonito não é marca pronta', angle: 'Só o desenho?' },
+  { n: 31, coverId: 'capa-31-sistema-visual', slug: 'sistema-visual', pillar: 'Branding', dominantWord: 'SISTEMA', subtitle: 'visual que o cliente reconhece de longe.', cta: 'SISTEMA', category: 'Branding', bg: '#D8FF3E', accent: '#0A0A0A', title: 'Sistema visual que o cliente reconhece de longe', angle: 'Reconhecível' },
+  { n: 32, coverId: 'capa-32-cores', slug: 'cores', pillar: 'Branding', dominantWord: '3 CORES', subtitle: 'que viram a cara da tua marca.', cta: 'CORES', category: 'Branding', bg: '#F2F0EB', accent: '#D8FF3E', title: 'Paleta enxuta que vira assinatura da marca', angle: 'Assinatura' },
+  { n: 33, coverId: 'capa-33-audio', slug: 'audio', pillar: 'Bastidor e venda', dominantWord: 'ÁUDIO', subtitle: 'a mensagem que texto frio não entrega.', cta: 'AUDIO', category: 'Vendas', bg: '#0A0A0A', accent: '#D8FF3E', title: 'Mensagem de voz que aproxima mais que texto frio', angle: 'Voz que aproxima' },
+  { n: 34, coverId: 'capa-34-foto-celular', slug: 'foto-celular', pillar: 'Branding', dominantWord: 'FOTO BOA', subtitle: 'sem estúdio e sem filtro pesado.', cta: 'FOTO', category: 'Design', bg: '#D8FF3E', accent: '#0A0A0A', title: 'Foto profissional com celular, sem estúdio', angle: 'Com celular' },
+  { n: 35, coverId: 'capa-35-direct', slug: 'direct', pillar: 'Bastidor e venda', dominantWord: 'DIRECT', subtitle: '4 respostas para não perder a conversa.', cta: 'DIRECT', category: 'Vendas', bg: '#F2F0EB', accent: '#D8FF3E', title: 'Responder lead no Direct sem perder a conversa', angle: 'Lead no Direct' },
+  { n: 36, coverId: 'capa-36-retorno', slug: 'retorno', pillar: 'Bastidor e venda', dominantWord: 'RETORNO', subtitle: 'follow-up leve que reabre conversa.', cta: 'RETORNO', category: 'Vendas', bg: '#0A0A0A', accent: '#D8FF3E', title: 'Follow-up leve que reabre conversa sem virar cobrança', angle: 'Sem cobrança' },
+  { n: 37, coverId: 'capa-37-proposta', slug: 'proposta', pillar: 'Bastidor e venda', dominantWord: 'PROPOSTA', subtitle: 'que o cliente entende e responde.', cta: 'PROPOSTA', category: 'Vendas', bg: '#F2F0EB', accent: '#D8FF3E', title: 'Proposta que o cliente entende e responde', angle: 'Clara e direta' },
+  { n: 38, coverId: 'capa-38-calendario-30', slug: 'calendario-30', pillar: 'IA aplicada', dominantWord: '30 DIAS', subtitle: 'de conteúdo planejado sem travar.', cta: 'CALENDARIO', category: 'Conteúdo', bg: '#0A0A0A', accent: '#D8FF3E', title: 'Planejar um mês de conteúdo em uma tarde', angle: 'Uma tarde' },
+  { n: 39, coverId: 'capa-39-pousada', slug: 'pousada', pillar: 'Nicho da fila', dominantWord: 'POUSADA', subtitle: 'reserva direta sem depender só de portal.', cta: 'POUSADA', category: 'Nicho', bg: '#0A0A0A', accent: '#D8FF3E', title: 'Pousada com reserva direta sem depender só de portal', angle: 'Para pousadas' },
+  { n: 40, coverId: 'capa-40-restaurante', slug: 'restaurante', pillar: 'Nicho da fila', dominantWord: 'MESA CHEIA', subtitle: 'post que ajuda a encher o fim de semana.', cta: 'MESA', category: 'Nicho', bg: '#D8FF3E', accent: '#0A0A0A', title: 'Restaurante com post que ajuda a encher o fim de semana', angle: 'Para restaurantes' },
 ]
 
 export function capaBanco20(coverId) {
@@ -154,7 +174,7 @@ export function banco20Cards() {
     accent: capa.accent,
     dominantWord: capa.dominantWord,
     status: 'novo',
-    source: 'Banco de 20 capas · capa real aprovada',
+    source: 'Banco de 40 capas · capa real aprovada',
     createdAt: '',
     validUntil: '',
     direcao: true,

@@ -1,5 +1,5 @@
 /* MB Studio v30 + capas reais — telas da Central: pauta visual com
-   as 20 capas reais aprovadas, editor de capa a partir da capa real,
+   as 40 capas reais aprovadas, editor de capa a partir da capa real,
    histórico/leitura do funil, radar do nicho e prova
    de conteúdo (story). Estado todo no item management kind 'central'
    via salvarCentral (merge, sem apagar campo nenhum). Sem pesquisa
@@ -336,7 +336,7 @@ export function PautaVisual({ estado, salvarCentral, onTransformar, onEditarCapa
       <motion.section className="central-block" variants={riseItem}>
         <div className="section-header">
           <div>
-            <div className="eyebrow">FEED VISUAL · 20 CAPAS REAIS APROVADAS · TU DECIDE</div>
+            <div className="eyebrow">FEED VISUAL · 40 CAPAS REAIS APROVADAS · TU DECIDE</div>
             <h2>Pauta visual</h2>
           </div>
           <button
@@ -355,7 +355,7 @@ export function PautaVisual({ estado, salvarCentral, onTransformar, onEditarCapa
         </div>
         <p className="central-note">
           {aprendizado.decisoes === 0
-            ? 'Nenhuma decisão salva ainda: o feed mostra as 20 capas reais aprovadas do banco (a mesma cara do teu perfil 2027) e o que tu importar. Salva, aprova ou descarta que o Studio aprende teu gosto por pilar e formato.'
+            ? 'Nenhuma decisão salva ainda: o feed mostra as 40 capas reais aprovadas do banco (a mesma cara do teu perfil 2027) e o que tu importar. Salva, aprova ou descarta que o Studio aprende teu gosto por pilar e formato.'
             : `Aprendizado com ${aprendizado.decisoes} decisão(ões) tua(s): ${aprendizado.porPilar.map(item => `${item.chave} ${item.score >= 0 ? '+' : ''}${item.score}`).join(' · ')}. Quem tem score maior sobe no feed.`}
         </p>
         <div className="v30-chips" role="group" aria-label="Filtrar pauta por decisão">
@@ -781,7 +781,7 @@ export function EditorCapa({ estado, salvarCentral, posts = [], seedCapa, toast 
           )}
           {modoReal && (
             <p className="central-note">
-              Capa real nº {capaReal.n} do banco de 20 — {capaReal.dominantWord}, CTA {capaReal.cta}.
+              Capa real nº {capaReal.n} do banco de 40 — {capaReal.dominantWord}, CTA {capaReal.cta}.
               Baixa o PNG do jeito que ela é, ou liga a faixa editável pra trocar palavra, título e CTA por cima.
             </p>
           )}
@@ -802,7 +802,7 @@ export function EditorCapa({ estado, salvarCentral, posts = [], seedCapa, toast 
 
         <div className="v30-editor-form">
           <div className="central-field">
-            <span>Biblioteca de capas reais · banco de 20 aprovadas</span>
+            <span>Biblioteca de capas reais · banco de 40 aprovadas</span>
             <BibliotecaCapas value={coverIdDe(draft)} onChange={escolherCapaReal} permitirLimpar />
           </div>
           {capaReal && (

@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- hook e loader moram junto dos componentes da biblioteca de proposito */
-/* MB Studio — biblioteca de capas reais do banco de 20 na criação.
+/* MB Studio — biblioteca de capas reais do banco de 40 na criação.
    As imagens (WebP otimizado em data URI) moram em capasBanco20.js e
    só entram por import dinâmico quando uma tela de criação abre:
    o PWA não carrega o pacote das capas na abertura, e depois do
@@ -67,12 +67,12 @@ export function CapaRealImg({ coverId, className = '', alt }) {
   )
 }
 
-/* Grade da biblioteca: as 20 capas reais pra escolher na criação.
+/* Grade da biblioteca: as 40 capas reais pra escolher na criação.
    Toque escolhe (e de novo desmarca, se permitirLimpar). */
 export function BibliotecaCapas({ value = '', onChange, permitirLimpar = false, compacta = false }) {
   const imagens = useImagensCapas()
   return (
-    <div className={`biblioteca-capas${compacta ? ' biblioteca-capas-compacta' : ''}`} role="group" aria-label="Biblioteca de capas reais do banco de 20">
+    <div className={`biblioteca-capas${compacta ? ' biblioteca-capas-compacta' : ''}`} role="group" aria-label="Biblioteca de capas reais do banco de 40">
       {BANCO20_CAPAS.map(capa => {
         const ativa = value === capa.coverId
         const src = imagens?.[capa.coverId]

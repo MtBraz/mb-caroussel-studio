@@ -428,7 +428,7 @@ function PostModal({ form, setForm, clients, projects, onSave, onDelete, onClose
             {form.cover ? (
               <img src={form.cover} alt="Capa do post" />
             ) : capaBanco20(form.coverId) ? (
-              <CapaRealImg coverId={form.coverId} alt={`Capa real do banco de 20: ${capaBanco20(form.coverId).dominantWord}`} />
+              <CapaRealImg coverId={form.coverId} alt={`Capa real do banco de 40: ${capaBanco20(form.coverId).dominantWord}`} />
             ) : (
               /* Capa gerada com hierarquia MB (v23): título do post
                  em Syne, meta em mono e a diagonal da identidade —
@@ -466,7 +466,7 @@ function PostModal({ form, setForm, clients, projects, onSave, onDelete, onClose
               </button>
             )}
             <div className="central-field">
-              <span>Ou escolhe uma capa real do banco de 20</span>
+              <span>Ou escolhe uma capa real do banco de 40</span>
               <BibliotecaCapas
                 value={form.coverId || ''}
                 permitirLimpar
