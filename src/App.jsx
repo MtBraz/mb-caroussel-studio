@@ -7,6 +7,7 @@ import Clients from './Clients'
 import Editor from './Editor'
 import Leads from './Leads'
 import Captacao from './Captacao'
+import Reels from './Reels'
 import Central from './Central'
 import { centralState, precisaDeVoce } from './central'
 import { captacaoState, upsertCaptacao } from './captacao'
@@ -82,7 +83,7 @@ const PROJECTS_KEY = 'mb-carousel-projects'
 // v31 glass: mesmas telas, agrupadas nas 5 seções da prévia aprovada
 // (Conteúdo, Clientes e venda, Dinheiro, Criação, Sistema).
 const navigation = [
-  { label: 'Conteúdo', items: ['Central', 'Pauta', 'Meus carrosséis', 'Calendário', 'Produção', 'Aprovações', 'Briefings', 'Notas'] },
+  { label: 'Conteúdo', items: ['Central', 'Pauta', 'Reels', 'Meus carrosséis', 'Calendário', 'Produção', 'Aprovações', 'Briefings', 'Notas'] },
   { label: 'Clientes e venda', items: ['Clientes', 'Captação', 'Leads', 'Propostas'] },
   { label: 'Dinheiro', items: ['Calculadora', 'Financeiro', 'Contratos', 'Gestão'] },
   { label: 'Criação', items: ['Novo carrossel', 'Biblioteca de templates', 'Identidade visual'] },
@@ -92,6 +93,7 @@ const navigation = [
 const icons = {
   Central: '◫',
   Pauta: '✦',
+  Reels: '▶',
   'Meus carrosséis': '▤',
   Calendário: '▦',
   Produção: '▥',
@@ -1836,6 +1838,12 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             initialClientId={identityClientId}
             onChangeClients={applyClients}
             onGoClients={() => setActive('Clientes')}
+          />
+        ) : active === 'Reels' ? (
+          <Reels
+            management={management}
+            onChangeManagement={applyManagement}
+            toast={toast}
           />
         ) : active === 'Central' || active === 'Pauta' || active === 'Novo post' ? (
           <Central
