@@ -1,0 +1,277 @@
+/* ================================================================
+   v31 GLASS (23/12/2026) — Studio inteiro em glassmorphism com a
+   sidebar da primeira prévia, aprovado pelo Matheus ("Agora sim
+   porra" + "Aplica o vidro no Studio real e sobe no Git").
+   - Sinal Lima continua a marca: preto #0A0A0A, off-white
+     #F2F0EB, lima #D8FF3E, Syne/Inter/JetBrains, capivara.
+     O vidro é material sobre ela, não identidade nova.
+   - Importado por último no main.jsx: só camada visual.
+     Nenhuma lógica, dado, SQL ou sincronização muda.
+   - Blur pesado só no casco (sidebar, topbar, barra inferior,
+     gaveta, modais): cards usam translucidez sem blur pra não
+     pesar no iPhone. Preview/exportação dos slides NÃO muda —
+     a peça do cliente não é a interface do Studio.
+   ================================================================ */
+
+:root {
+  --glass: rgba(242, 240, 235, 0.055);
+  --glass-strong: rgba(24, 24, 22, 0.72);
+  --glass-border: rgba(242, 240, 235, 0.14);
+  --glass-highlight: inset 0 1px 0 rgba(242, 240, 235, 0.14);
+  --glass-shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
+  --glass-blur: blur(22px) saturate(160%);
+}
+html[data-theme="light"] {
+  --glass: rgba(255, 255, 255, 0.55);
+  --glass-strong: rgba(248, 246, 240, 0.78);
+  --glass-border: rgba(20, 18, 14, 0.12);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  --glass-shadow: 0 18px 40px rgba(20, 18, 14, 0.14);
+}
+
+/* Fundo com profundidade: brilhos lima/off-white sobre o Sinal
+   Lima — é atrás dele que o vidro aparece. Fixo, sem custo de
+   rolagem, nunca sobre texto. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(560px 380px at 88% -6%, rgba(216, 255, 62, 0.16), transparent 62%),
+    radial-gradient(640px 460px at -12% 22%, rgba(242, 240, 235, 0.09), transparent 60%),
+    radial-gradient(520px 420px at 55% 112%, rgba(216, 255, 62, 0.08), transparent 62%),
+    var(--bg);
+}
+.app-shell { background: transparent; }
+
+/* ---------- Sidebar flutuante de vidro (desktop) ---------- */
+@media (min-width: 821px) {
+  .sidebar {
+    width: 268px;
+    height: calc(100dvh - 28px);
+    top: 14px;
+    left: 14px;
+    padding: 22px 16px 18px;
+    border: 1px solid var(--glass-border);
+    border-radius: 24px;
+    background: var(--glass-strong);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
+    transition: width 0.38s cubic-bezier(0.32, 0.72, 0.24, 1);
+    overflow-x: hidden;
+    scrollbar-width: thin;
+  }
+  .main-content {
+    margin-left: 296px;
+    transition: margin-left 0.38s cubic-bezier(0.32, 0.72, 0.24, 1);
+  }
+  .app-shell.sidebar-collapsed .sidebar { width: 76px; padding-inline: 12px; }
+  .app-shell.sidebar-collapsed .main-content { margin-left: 104px; }
+  /* Recolhida: só ícones — rótulo, marca e rodapé somem sem
+     quebrar palavra nem espremer alvo de toque. */
+  .app-shell.sidebar-collapsed .brand { justify-content: center; padding-inline: 0; }
+  .app-shell.sidebar-collapsed .brand > div,
+  .app-shell.sidebar-collapsed .nav-label,
+  .app-shell.sidebar-collapsed .nav-heading span:first-child,
+  .app-shell.sidebar-collapsed .nav-heading-chevron,
+  .app-shell.sidebar-collapsed .plan-card,
+  .app-shell.sidebar-collapsed .profile-info,
+  .app-shell.sidebar-collapsed .sign-out,
+  .app-shell.sidebar-collapsed .sync-status,
+  .app-shell.sidebar-collapsed .sidebar-theme .theme-toggle-label { display: none; }
+  .app-shell.sidebar-collapsed .new-button { font-size: 0; }
+  .app-shell.sidebar-collapsed .new-button span { font-size: 20px; margin: 0; }
+  .app-shell.sidebar-collapsed .nav-item { justify-content: center; padding: 0; }
+  .app-shell.sidebar-collapsed .nav-badge {
+    position: absolute; top: 3px; right: 3px; margin: 0;
+    min-width: 17px; height: 17px; font-size: 10px;
+  }
+  .app-shell.sidebar-collapsed .profile { justify-content: center; }
+  .app-shell.sidebar-collapsed .sidebar-theme { display: grid; place-items: center; }
+}
+.brand { position: relative; }
+.sidebar-toggle {
+  margin-left: auto;
+  flex: 0 0 36px;
+  width: 36px; height: 36px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--glass-border);
+  background: var(--glass);
+  color: var(--offwhite);
+  font-size: 20px; line-height: 1;
+  transition: transform 0.25s ease, background 0.2s ease;
+}
+.sidebar-toggle:hover { background: rgba(216, 255, 62, 0.16); }
+.sidebar-toggle:active { transform: scale(0.92); }
+@media (max-width: 820px) { .sidebar-toggle { display: none; } }
+
+/* Seções dobráveis: botão de verdade, altura animada sem salto. */
+.nav-heading {
+  display: flex; align-items: center; justify-content: space-between;
+  width: 100%; min-height: 36px;
+  border: 0; background: transparent; cursor: pointer;
+  text-align: left;
+}
+.nav-heading-chevron { transition: transform 0.3s ease; font-size: 13px; }
+.nav-group.folded .nav-heading-chevron { transform: rotate(-90deg); }
+.nav-items {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.34s cubic-bezier(0.32, 0.72, 0.24, 1), opacity 0.24s ease;
+}
+.nav-group.folded .nav-items { grid-template-rows: 0fr; opacity: 0; }
+.nav-items-inner { overflow: hidden; min-height: 0; }
+.navigation { gap: 14px; }
+.nav-item { border-radius: 14px; transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease; }
+.nav-item:hover { background: var(--glass); }
+.nav-pill {
+  border-radius: 14px;
+  background: rgba(216, 255, 62, 0.14);
+  border: 1px solid rgba(216, 255, 62, 0.35);
+  box-shadow: var(--glass-highlight);
+}
+.sidebar-theme { margin-bottom: 14px; }
+.sidebar-theme .theme-toggle {
+  width: 100%; min-height: 44px; justify-content: center;
+  border: 1px solid var(--glass-border); border-radius: 999px;
+  background: var(--glass); color: var(--offwhite);
+}
+
+/* ---------- Topbar de vidro ---------- */
+.topbar {
+  background: var(--glass-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-bottom: 1px solid var(--glass-border);
+}
+@media (min-width: 821px) {
+  .topbar { position: sticky; top: 0; z-index: 40; }
+}
+
+/* ---------- Superfícies de vidro (cards e painéis) ---------- */
+.stat-card, .plan-card, .settings-card, .client-card, .approval-card,
+.proposal-card, .contract-card, .note-card, .template-card, .lead-card,
+.prod-card, .project-row, .central-block, .central-action-card,
+.central-month-card, .central-stat, .central-idea-box, .central-empty,
+.mobile-more-item, .toast {
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), 0 10px 30px rgba(0, 0, 0, 0.18);
+}
+html[data-theme="light"] .stat-card, html[data-theme="light"] .plan-card,
+html[data-theme="light"] .settings-card, html[data-theme="light"] .client-card,
+html[data-theme="light"] .approval-card, html[data-theme="light"] .proposal-card,
+html[data-theme="light"] .contract-card, html[data-theme="light"] .note-card,
+html[data-theme="light"] .template-card, html[data-theme="light"] .lead-card,
+html[data-theme="light"] .prod-card, html[data-theme="light"] .project-row,
+html[data-theme="light"] .central-block, html[data-theme="light"] .central-action-card,
+html[data-theme="light"] .central-month-card, html[data-theme="light"] .central-stat {
+  box-shadow: var(--glass-highlight), 0 10px 28px rgba(20, 18, 14, 0.08);
+}
+/* Card responde ao toque/hover sem atrasar o uso. */
+.central-action-card, .stat-card, .lead-card, .project-row, .template-card {
+  transition: transform 0.22s ease, border-color 0.22s ease, background 0.22s ease;
+}
+@media (hover: hover) {
+  .central-action-card:hover, .stat-card:hover, .lead-card:hover,
+  .project-row:hover, .template-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(216, 255, 62, 0.4);
+  }
+}
+.central-action-card:active, .lead-card:active, .project-row:active { transform: scale(0.99); }
+
+/* Modais e folhas: vidro forte com blur (um por vez na tela). */
+.tx-modal, .client-modal, .lead-modal, .cal-modal, .notes-modal,
+.template-modal, .approval-modal, .proposal-modal, .post-modal,
+.import-modal, .global-search, .notif-panel {
+  background: var(--glass-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+}
+
+/* Campos afundados no vidro, foco lima visível. */
+input, select, textarea {
+  background: rgba(10, 10, 10, 0.28);
+  border-color: var(--glass-border);
+}
+html[data-theme="light"] input, html[data-theme="light"] select,
+html[data-theme="light"] textarea { background: rgba(255, 255, 255, 0.65); }
+input:focus, select:focus, textarea:focus {
+  border-color: rgba(216, 255, 62, 0.65);
+  box-shadow: 0 0 0 3px rgba(216, 255, 62, 0.18);
+  outline: none;
+}
+
+/* ---------- Mobile: barra flutuante + gaveta de vidro ---------- */
+@media (max-width: 820px) {
+  .mobile-nav {
+    left: 12px; right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    border: 1px solid var(--glass-border);
+    border-radius: 24px;
+    background: var(--glass-strong);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
+    padding: 6px 6px;
+  }
+  .main-content { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+  .mobile-nav-item { border-radius: 16px; transition: color 0.2s ease, background 0.2s ease, transform 0.15s ease; }
+  .mobile-nav-item.active { background: rgba(216, 255, 62, 0.14); }
+  /* Gaveta da primeira prévia: abre da lateral por cima da
+     central, vidro fosco, seções agrupadas, zona do polegar. */
+  .mobile-more-backdrop {
+    place-items: stretch start;
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    padding: 0;
+  }
+  .mobile-more-sheet {
+    width: min(320px, 86vw);
+    max-height: none;
+    height: 100dvh;
+    border-radius: 0 24px 24px 0;
+    border: 1px solid var(--glass-border);
+    border-left: 0;
+    background: var(--glass-strong);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
+    padding: calc(16px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .mobile-more-handle { display: none; }
+  .mobile-more-group {
+    font-family: var(--font-mono);
+    font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--mute);
+    padding: 14px 6px 4px;
+  }
+  .mobile-more-item { min-height: 52px; border-radius: 14px; }
+  .mobile-more-theme { padding: 16px 2px 0; }
+  .mobile-more-theme .theme-toggle {
+    width: 100%; min-height: 48px; justify-content: center;
+    border: 1px solid var(--glass-border); border-radius: 999px;
+    background: var(--glass); color: var(--offwhite);
+  }
+}
+
+/* Movimento reduzido: vidro fica, animação sai. */
+@media (prefers-reduced-motion: reduce) {
+  .sidebar, .main-content, .nav-items, .nav-heading-chevron,
+  .central-action-card, .stat-card, .lead-card, .project-row,
+  .template-card, .mobile-nav-item, .sidebar-toggle {
+    transition: none !important;
+  }
+  .central-action-card:hover, .stat-card:hover, .lead-card:hover,
+  .project-row:hover, .template-card:hover { transform: none; }
+}

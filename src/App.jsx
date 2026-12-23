@@ -79,8 +79,12 @@ import {
 const CLIENTS_KEY = 'mb-carousel-clients'
 const PROJECTS_KEY = 'mb-carousel-projects'
 
+// v31 glass: mesmas telas, agrupadas nas 5 seções da prévia aprovada
+// (Conteúdo, Clientes e venda, Dinheiro, Criação, Sistema).
 const navigation = [
-  { label: 'Workspace', items: ['Central', 'Pauta', 'Meus carrosséis', 'Calendário', 'Produção', 'Aprovações', 'Briefings', 'Notas', 'Clientes', 'Captação', 'Leads', 'Propostas', 'Calculadora', 'Contratos', 'Financeiro', 'Gestão'] },
+  { label: 'Conteúdo', items: ['Central', 'Pauta', 'Meus carrosséis', 'Calendário', 'Produção', 'Aprovações', 'Briefings', 'Notas'] },
+  { label: 'Clientes e venda', items: ['Clientes', 'Captação', 'Leads', 'Propostas'] },
+  { label: 'Dinheiro', items: ['Calculadora', 'Financeiro', 'Contratos', 'Gestão'] },
   { label: 'Criação', items: ['Novo carrossel', 'Biblioteca de templates', 'Identidade visual'] },
   { label: 'Sistema', items: ['Configurações'] },
 ]
@@ -201,6 +205,18 @@ function AppShell({ session, onSignOut }) {
   const [notesClientId, setNotesClientId] = useState('todos')
   const [editingId, setEditingId] = useState(null)
   const [moreOpen, setMoreOpen] = useState(false)
+  // v31 glass: sidebar recolhível (escolha neste aparelho) e seções
+  // dobráveis — Dinheiro e Sistema nascem dobradas, como na prévia.
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try { return localStorage.getItem('mb-studio-sidebar') === 'recolhida' } catch { return false }
+  })
+  const [foldedGroups, setFoldedGroups] = useState({ Dinheiro: true, Sistema: true })
+  function toggleSidebar() {
+    setSidebarCollapsed(prev => {
+      try { localStorage.setItem('mb-studio-sidebar', prev ? 'aberta' : 'recolhida') } catch { /* sessão */ }
+      return !prev
+    })
+  }
   const [searchOpen, setSearchOpen] = useState(false)
   // Item vindo da busca global: o módulo de destino abre esse item.
   const [focusItem, setFocusItem] = useState(null)
@@ -1386,7 +1402,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <aside className="sidebar">
         <div className="brand">
           <img className="brand-mark" src={`${import.meta.env.BASE_URL}favicon.png`} alt="Logo MB" />
@@ -1394,6 +1410,16 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             <div className="brand-name">CAROUSEL STUDIO</div>
             <div className="brand-subtitle">BY MB DESIGN</div>
           </div>
+          <button
+            type="button"
+            className="sidebar-toggle"
+            onClick={toggleSidebar}
+            aria-expanded={!sidebarCollapsed}
+            aria-label={sidebarCollapsed ? 'Expandir menu lateral' : 'Recolher menu lateral'}
+            title={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}
+          >
+            <span aria-hidden="true">{sidebarCollapsed ? '›' : '‹'}</span>
+          </button>
         </div>
 
         <motion.button className="new-button" onClick={createProject} whileTap={{ scale: 0.98 }}>
@@ -1402,8 +1428,17 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
 
         <nav className="navigation">
           {navigation.map(group => (
-            <div className="nav-group" key={group.label}>
-              <div className="nav-heading">{group.label}</div>
+            <div className={`nav-group ${foldedGroups[group.label] ? 'folded' : ''}`} key={group.label}>
+              <button
+                type="button"
+                className="nav-heading"
+                aria-expanded={!foldedGroups[group.label]}
+                onClick={() => setFoldedGroups(prev => ({ ...prev, [group.label]: !prev[group.label] }))}
+              >
+                <span>{group.label}</span>
+                <span className="nav-heading-chevron" aria-hidden="true">⌄</span>
+              </button>
+              <div className="nav-items"><div className="nav-items-inner">
               {group.items.map(item => {
                 const isActive = active === item && !editingProject
                 return (
@@ -1412,6 +1447,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                     onClick={() => selectPage(item)}
                     className={`nav-item ${isActive ? 'active' : ''}`}
                     aria-current={isActive ? 'page' : undefined}
+                    title={sidebarCollapsed ? item : undefined}
                   >
                     {isActive && (
                       <motion.span
@@ -1483,11 +1519,13 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                   </button>
                 )
               })}
+              </div></div>
             </div>
           ))}
         </nav>
 
         <div className="sidebar-bottom">
+          <div className="sidebar-theme"><ThemeToggle /></div>
           <div className="plan-card">
             <div className="plan-title">Workspace na nuvem</div>
             <div className="plan-description">
@@ -1831,15 +1869,15 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           >
             <motion.div
               className="mobile-more-sheet"
-              initial={{ y: 40, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ opacity: 0, transition: { duration: 0.12 } }}
-              transition={{ type: 'spring', stiffness: 340, damping: 32 }}
+              initial={{ x: -56, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: -56, opacity: 0, transition: { duration: 0.16 } }}
+              transition={{ type: 'spring', stiffness: 320, damping: 32 }}
               onClick={event => event.stopPropagation()}
             >
               <div className="mobile-more-handle" aria-hidden="true" />
               <div className="mobile-more-head">
-                <div className="eyebrow">MAIS</div>
+                <div className="eyebrow">MB STUDIO</div>
                 <button type="button" className="mobile-more-close" aria-label="Fechar" onClick={() => setMoreOpen(false)}>✕</button>
               </div>
               <button
@@ -1853,8 +1891,9 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                 <span className="mobile-nav-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.8-3.8" /></svg></span>
                 <span>Buscar</span>
               </button>
-              {['Calendário', 'Produção', 'Clientes', 'Captação', 'Financeiro', 'Gestão', 'Contratos', 'Propostas', 'Calculadora', 'Briefings', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações'].map(
-                item => (
+              {navigation.flatMap(group => [
+                <div className="mobile-more-group" key={`g-${group.label}`}>{group.label}</div>,
+                ...group.items.filter(item => !['Central', 'Pauta', 'Leads'].includes(item)).map(item => (
                   <button
                     key={item}
                     type="button"
@@ -1876,8 +1915,9 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                       <span className="nav-badge">{financeSuggestionCount}</span>
                     )}
                   </button>
-                ),
-              )}
+                )),
+              ])}
+              <div className="mobile-more-theme"><ThemeToggle /></div>
             </motion.div>
           </motion.div>
         )}

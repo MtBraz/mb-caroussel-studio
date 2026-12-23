@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import './theme-light.css'
 import App from './App.jsx'
+import './Glass.css'
 import { initPwa } from './pwa'
 import { applyStoredTheme } from './theme'
 
