@@ -1,4 +1,6 @@
-/* MB Studio v25 — Central de comando + placar manual + resumo do mês.
+/* MB Studio v30 (base v25/v25.1) — Central de comando + placar manual
+   + resumo do mês + pauta visual/editor de capa/funil/radar/prova
+   (lógica em centralV30.js, telas em CentralV30.jsx).
    Tudo derivado de dado que a v23 já tem (CRM, propostas, calendário,
    captação) ou digitado por ele no placar. Nada de número inventado:
    sem dado, estado vazio dito com todas as letras.
@@ -17,23 +19,44 @@ export const ANGULOS = ['Dor do dono', 'Bastidor real', 'Passo a passo', 'Prova 
 
 /* ---------- estado salvo (banco de ideias + reaproveitamento) ---------- */
 
+/* v30: o item kind 'central' guarda TAMBÉM pauta visual, contexto,
+   referências, rascunhos de capa, fotos do funil e radar. Regra de
+   compatibilidade: centralState devolve todos os campos salvos
+   (inclusive campos futuros/desconhecidos) e upsertCentral faz merge
+   sobre o item anterior — salvar um campo NUNCA apaga os outros,
+   nem ideas/reuseDone da v25. */
+export const CENTRAL_ARRAY_FIELDS = [
+  'ideas',
+  'reuseDone',
+  'pautaCards',
+  'references',
+  'coverDrafts',
+  'funnelSnapshots',
+  'radarItems',
+]
+
 export function centralState(management) {
-  const item = (management || []).find(entry => entry.kind === CENTRAL_KIND)
-  return {
-    ideas: Array.isArray(item?.ideas) ? item.ideas : [],
-    reuseDone: Array.isArray(item?.reuseDone) ? item.reuseDone : [],
+  const item = (management || []).find(entry => entry.kind === CENTRAL_KIND) || {}
+  const state = { ...item }
+  for (const field of CENTRAL_ARRAY_FIELDS) {
+    state[field] = Array.isArray(item[field]) ? item[field] : []
   }
+  state.context =
+    item.context && typeof item.context === 'object' && !Array.isArray(item.context)
+      ? item.context
+      : {}
+  return state
 }
 
 export function upsertCentral(management, patch) {
-  const atual = centralState(management)
-  const next = { ...atual, ...patch }
   const anterior = (management || []).find(entry => entry.kind === CENTRAL_KIND)
+  const atual = centralState(management)
   const item = {
+    ...anterior,
+    ...atual,
+    ...(patch || {}),
     id: anterior?.id || crypto.randomUUID(),
     kind: CENTRAL_KIND,
-    ideas: next.ideas,
-    reuseDone: next.reuseDone,
     createdAt: anterior?.createdAt || new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   }

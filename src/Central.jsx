@@ -29,6 +29,7 @@ import capivaraFechou from './assets/capivara-fechou.webp'
 import capivaraApontando from './assets/capivara-apontando.webp'
 import capivaraPensando from './assets/capivara-pensando.webp'
 import capivaraEntediado from './assets/capivara-entediado.webp'
+import { EditorCapa, Funil, PautaVisual, Radar } from './CentralV30.jsx'
 
 const POSES = {
   'de-olho': capivaraDeOlho,
@@ -39,11 +40,16 @@ const POSES = {
   entediado: capivaraEntediado,
 }
 
+/* v30: rótulos curtos pra tab nunca cortar em 360/390/430;
+   nome completo vai no aria-label. */
 const TABS = [
-  { id: 'central', label: 'Central' },
-  { id: 'pauta', label: 'Pauta e ideias' },
-  { id: 'novo', label: 'Novo post' },
-  { id: 'mes', label: 'Resumo do mês' },
+  { id: 'central', label: 'Central', aria: 'Central de comando' },
+  { id: 'pauta', label: 'Pauta', aria: 'Pauta visual e banco de ideias' },
+  { id: 'capa', label: 'Capa', aria: 'Editor de capa' },
+  { id: 'funil', label: 'Funil', aria: 'Histórico e leitura do funil e prova de conteúdo' },
+  { id: 'radar', label: 'Radar', aria: 'Radar do nicho' },
+  { id: 'novo', label: 'Novo', aria: 'Novo post' },
+  { id: 'mes', label: 'Mês', aria: 'Resumo do mês' },
 ]
 
 function Central({
@@ -75,6 +81,7 @@ function Central({
   const leiturasDoPlacar = leituras(posts)
 
   const [novoSeed, setNovoSeed] = useState(null)
+  const [seedCapa, setSeedCapa] = useState(null)
 
   function salvarCentral(patch) {
     onChangeManagement(upsertCentral(management, patch))
@@ -83,6 +90,24 @@ function Central({
   function abrirNovoPost(seed) {
     setNovoSeed(current => ({ ...seed, nonce: (current?.nonce || 0) + 1 }))
     setTab('novo')
+  }
+
+  function abrirEditorCapa(card) {
+    setSeedCapa(current => ({
+      nonce: (current?.nonce || 0) + 1,
+      draft: {
+        sourceType: 'pauta',
+        sourceId: card.id,
+        title: card.title,
+        subtitle: card.subtitle || '',
+        cta: card.cta || '',
+        bg: card.bg,
+        accent: card.accent,
+        pose: card.pose,
+        dominantWord: card.dominantWord || '',
+      },
+    }))
+    setTab('capa')
   }
 
   return (
@@ -133,6 +158,7 @@ function Central({
             type="button"
             className={tab === item.id ? 'active' : ''}
             aria-current={tab === item.id ? 'page' : undefined}
+            aria-label={item.aria}
             onClick={() => setTab(item.id)}
           >
             {item.label}
@@ -296,11 +322,53 @@ function Central({
       )}
 
       {tab === 'pauta' && (
-        <PautaIdeias
+        <>
+          <PautaVisual
+            estado={estado}
+            salvarCentral={salvarCentral}
+            onTransformar={abrirNovoPost}
+            onEditarCapa={abrirEditorCapa}
+            toast={toast}
+          />
+          <PautaIdeias
           posts={posts}
           ideas={estado.ideas}
           onSalvarIdeas={ideas => salvarCentral({ ideas })}
           onTransformar={abrirNovoPost}
+          toast={toast}
+        />
+        </>
+      )}
+
+      {tab === 'capa' && (
+        <EditorCapa
+          key={seedCapa?.nonce || 'capa'}
+          estado={estado}
+          salvarCentral={salvarCentral}
+          posts={posts}
+          seedCapa={seedCapa}
+          toast={toast}
+        />
+      )}
+
+      {tab === 'funil' && (
+        <Funil
+          estado={estado}
+          salvarCentral={salvarCentral}
+          posts={posts}
+          leads={leads}
+          proposals={proposals}
+          resumoDia={resumoDoDia({ leads, proposals, posts, precisa })}
+          pautaHoje={pautaDeHoje({ posts, ideas: estado.ideas })}
+          toast={toast}
+        />
+      )}
+
+      {tab === 'radar' && (
+        <Radar
+          estado={estado}
+          salvarCentral={salvarCentral}
+          onVerPauta={() => setTab('pauta')}
           toast={toast}
         />
       )}
@@ -491,7 +559,7 @@ function PautaIdeias({ posts, ideas, onSalvarIdeas, onTransformar, toast }) {
                     {idea.pillar} · {idea.format}
                     {idea.cta ? ` · “${idea.cta}”` : ''}
                     {idea.angle ? ` · ${idea.angle}` : ' · sem ângulo ainda'} · anotada em{' '}
-                    {new Date(idea.createdAt).toLocaleDateString('pt-BR')}
+                    {idea.createdAt && !Number.isNaN(Date.parse(idea.createdAt)) ? new Date(idea.createdAt).toLocaleDateString('pt-BR') : 'data não registrada'}
                   </small>
                   {!idea.angle && (
                     <span className="central-chips">

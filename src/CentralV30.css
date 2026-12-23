@@ -1,0 +1,490 @@
+/* MB Studio v30 — pauta visual, editor de capa, funil, radar, prova.
+   Sinal Lima / A Diagonal, variáveis existentes (claro/escuro),
+   alvos >= 44px, nada fora da borda, sem rolagem lateral da página. */
+
+/* Tabs v30: 7 áreas sem corte em 360/390/430 (3 colunas no mobile). */
+@media (max-width: 760px) {
+  .central-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .central-tabs button {
+    padding-inline: 6px;
+    font-size: 14px;
+    gap: 6px;
+    min-height: 48px;
+  }
+  .central-tabs button:last-child {
+    grid-column: span 3;
+  }
+  .central-tab-badge {
+    flex: 0 0 auto;
+  }
+  .central-block .section-header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .central-block .section-header .primary-button {
+    min-height: 48px;
+  }
+}
+
+/* ---------- capa gerada em CSS (feed + editor) ---------- */
+.v30-capa {
+  container-type: inline-size;
+  position: relative;
+  aspect-ratio: 4 / 5;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 3.5cqw;
+  padding: 7cqw;
+  box-sizing: border-box;
+}
+.v30-capa-diagonal {
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: 46%;
+  height: 34%;
+  background: var(--v30-accent, #d8ff3e);
+  clip-path: polygon(38% 0, 100% 0, 100% 100%);
+  pointer-events: none;
+}
+.v30-capa-eyebrow {
+  position: relative;
+  font: 700 3.6cqw var(--font-mono);
+  letter-spacing: 0.12em;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.v30-capa-palavra {
+  position: relative;
+  font: 800 13.5cqw/1.02 var(--font-title);
+  text-transform: uppercase;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
+}
+.v30-capa-titulo {
+  position: relative;
+  font: 800 6.4cqw/1.18 var(--font-body);
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.v30-capa-sub {
+  position: relative;
+  font: 400 4.8cqw/1.35 var(--font-body);
+  opacity: 0.85;
+}
+.v30-capa-capivara {
+  position: absolute;
+  right: 4%;
+  bottom: 3%;
+  width: 44%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  pointer-events: none;
+}
+.v30-capa-foto {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 38%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.v30-capa-pill {
+  position: absolute;
+  left: 7cqw;
+  bottom: 6cqw;
+  z-index: 1;
+  background: var(--v30-accent, #d8ff3e);
+  color: #0a0a0a;
+  border-radius: 999px;
+  padding: 2.6cqw 5cqw;
+  font: 800 4.6cqw var(--font-body);
+  white-space: nowrap;
+}
+
+/* ---------- feed Pinterest ---------- */
+.v30-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.v30-chips button {
+  min-height: 44px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--offwhite);
+  font: 700 14px var(--font-body);
+  padding: 9px 16px;
+  white-space: nowrap;
+}
+.v30-chips button.active {
+  background: var(--lima);
+  border-color: var(--lima);
+  color: #0a0a0a;
+}
+.v30-feed {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+@media (max-width: 560px) {
+  .v30-feed {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+.v30-card {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 10px;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+}
+.v30-card.status-descartado {
+  opacity: 0.55;
+}
+.v30-card-meta {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.v30-card-meta strong {
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.v30-card-meta small {
+  color: var(--mute);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.v30-card-meta a,
+.central-queue-copy a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.v30-status {
+  justify-self: start;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font: 800 11px var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: var(--card);
+  color: var(--mute);
+  border: 1px solid var(--border-strong);
+}
+.v30-status-aprovado {
+  background: var(--lima);
+  border-color: var(--lima);
+  color: #0a0a0a;
+}
+.v30-status-salvo {
+  color: var(--offwhite);
+}
+.v30-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.v30-card-actions button {
+  min-height: 44px;
+  flex: 1 1 auto;
+  justify-content: center;
+  padding-inline: 10px;
+}
+.v30-erro {
+  margin-top: 10px;
+  color: var(--danger);
+  line-height: 1.5;
+  font-size: 14px;
+}
+
+/* ---------- formulários v30 ---------- */
+.v30-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+/* ---------- editor de capa ---------- */
+.v30-editor-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  margin-top: 16px;
+}
+@media (min-width: 900px) {
+  .v30-editor-grid {
+    grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
+  }
+}
+.v30-editor-preview {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+.v30-editor-preview .v30-capa {
+  max-width: 460px;
+  margin-inline: auto;
+}
+.v30-editor-form {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+.v30-editor-form .central-idea-row button {
+  min-height: 48px;
+}
+.v30-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.v30-swatches > span {
+  font: 700 12px var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--mute);
+  min-width: 64px;
+}
+.v30-swatches button {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 2px solid var(--border-strong);
+  padding: 0;
+}
+.v30-swatches button.active {
+  border-color: var(--lima);
+  outline: 2px solid var(--lima);
+  outline-offset: 2px;
+}
+.v30-swatches input[type='color'] {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 4px;
+}
+
+/* ---------- funil ---------- */
+.v30-metric {
+  max-width: 320px;
+  margin-top: 16px;
+}
+.v30-chart {
+  margin: 14px 0 0;
+  min-width: 0;
+}
+.v30-chart svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.v30-chart-axis {
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+.v30-chart-line {
+  stroke: var(--lima);
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+html[data-theme='light'] .v30-chart-line {
+  stroke: #4d6b00;
+}
+.v30-chart-dot {
+  fill: var(--lima);
+  stroke: var(--card);
+  stroke-width: 2;
+}
+html[data-theme='light'] .v30-chart-dot {
+  fill: #4d6b00;
+}
+.v30-chart-text {
+  fill: var(--mute);
+  font: 600 14px var(--font-mono);
+}
+.v30-table-wrap {
+  margin-top: 14px;
+}
+.v30-table-wrap summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 700;
+}
+.v30-table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.v30-table {
+  border-collapse: collapse;
+  min-width: 560px;
+  width: 100%;
+  font-size: 14px;
+}
+.v30-table th,
+.v30-table td {
+  text-align: left;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.v30-table th {
+  font: 700 11px var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--mute);
+}
+
+/* ---------- prova: story 9:16 ---------- */
+.v30-story-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  margin-top: 16px;
+}
+@media (min-width: 820px) {
+  .v30-story-grid {
+    grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  }
+}
+.v30-story {
+  container-type: inline-size;
+  position: relative;
+  aspect-ratio: 9 / 16;
+  width: 100%;
+  max-width: 340px;
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: #0a0a0a;
+  color: #f2f0eb;
+  --v30-accent: #d8ff3e;
+  display: flex;
+  flex-direction: column;
+  gap: 4cqw;
+  padding: 8cqw;
+  box-sizing: border-box;
+}
+.v30-story-titulo {
+  position: relative;
+  font: 800 10.8cqw/1.08 var(--font-title);
+  text-transform: uppercase;
+}
+.v30-story-titulo span {
+  color: #d8ff3e;
+}
+.v30-story > p {
+  position: relative;
+  font-size: 5.4cqw;
+  line-height: 1.45;
+}
+.v30-story-pauta {
+  position: relative;
+  display: grid;
+  gap: 2cqw;
+}
+.v30-story-pauta > span {
+  font: 700 4cqw var(--font-mono);
+  letter-spacing: 0.12em;
+  color: #d8ff3e;
+}
+.v30-story-pauta p {
+  font: 700 5.2cqw/1.3 var(--font-body);
+}
+.v30-story > img {
+  width: 46%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  align-self: flex-end;
+  margin-top: auto;
+}
+.v30-story .v30-capa-pill {
+  position: static;
+  align-self: flex-start;
+  font-size: 5cqw;
+  padding: 3cqw 6cqw;
+}
+.v30-story-side {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+
+/* v30 — saudação nunca estoura nem corta no iPhone:
+   "BOA MADRUGADA," em Syne real não cabe ao lado do nome em 360-430px.
+   Saudação e nome em linhas próprias, fonte cede, palavra não quebra. */
+.central-hero h1 {
+  display: grid;
+  justify-items: start;
+  max-width: 100%;
+}
+.central-hero-greeting,
+.central-hero-name {
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .central-hero h1 {
+    font-size: clamp(27px, 7.4vw, 34px);
+    line-height: 1.08;
+  }
+  .central-hero-greeting {
+    font-size: 0.72em;
+  }
+  .central-hero-compact h1 {
+    font-size: clamp(22px, 6vw, 28px);
+  }
+}
+
+/* Tabela do funil cabe no iPhone sem rolagem lateral escondida. */
+@media (max-width: 560px) {
+  .v30-table-scroll { overflow-x: visible; }
+  .v30-table { min-width: 0; table-layout: fixed; font-size: 12px; }
+  .v30-table th, .v30-table td { padding: 8px 4px; }
+  .v30-table th { white-space: normal; overflow-wrap: normal; word-break: normal; letter-spacing: 0; }
+  .v30-table th:nth-child(1), .v30-table td:nth-child(1) { width: 20%; }
+  .v30-table th:nth-child(2), .v30-table td:nth-child(2) { width: 17%; }
+  .v30-table th:nth-child(3), .v30-table td:nth-child(3) { width: 19%; }
+  .v30-table th:nth-child(4), .v30-table td:nth-child(4) { width: 15%; }
+  .v30-table th:nth-child(5), .v30-table td:nth-child(5) { width: 17%; }
+  .v30-table th:nth-child(6), .v30-table td:nth-child(6) { width: 12%; }
+}
+
+/* Hero compacto: capivara não senta em cima da saudação. */
+@media (max-width: 760px) {
+  .central-hero-compact { grid-template-columns: minmax(0, 1fr) 76px; column-gap: 10px; }
+  .central-hero-compact .central-capivara { width: 76px; }
+  .central-hero-compact .central-hero-date { font-size: 9.5px; letter-spacing: 0.1em; white-space: normal; }
+  .central-hero-compact h1 { font-size: clamp(21px, 5.8vw, 26px); }
+  .central-hero-compact .central-hero-greeting { font-size: 0.64em; }
+}
