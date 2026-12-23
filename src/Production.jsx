@@ -3,6 +3,8 @@ import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import './Production.css'
 import { riseItem, staggerContainer, useFeedback } from './anim'
 import PostModal from './PostModal'
+import { CapaRealImg } from './capaReal.jsx'
+import { capaBanco20 } from './centralV30.js'
 import { ApprovalStatusChip } from './Approvals'
 import { latestApprovalFor } from './approvals'
 import {
@@ -163,6 +165,8 @@ function Production({ posts, clients, projects, approvals = [], onChangePosts, o
       >
         {post.cover ? (
           <img className="prod-card-cover" src={post.cover} alt="" />
+        ) : capaBanco20(post.coverId) ? (
+          <CapaRealImg coverId={post.coverId} className="prod-card-cover" alt="" />
         ) : (
           <div className="prod-card-cover auto" aria-hidden="true">
             <span>{post.format}</span>

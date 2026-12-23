@@ -30,6 +30,8 @@ import capivaraApontando from './assets/capivara-apontando.webp'
 import capivaraPensando from './assets/capivara-pensando.webp'
 import capivaraEntediado from './assets/capivara-entediado.webp'
 import { EditorCapa, Funil, PautaVisual, Radar } from './CentralV30.jsx'
+import { BibliotecaCapas, CapaRealImg } from './capaReal.jsx'
+import { capaBanco20 } from './centralV30.js'
 
 const POSES = {
   'de-olho': capivaraDeOlho,
@@ -105,6 +107,8 @@ function Central({
         accent: card.accent,
         pose: card.pose,
         dominantWord: card.dominantWord || '',
+        coverId: card.coverId || '',
+        coverMode: 'real',
       },
     }))
     setTab('capa')
@@ -622,6 +626,19 @@ function NovoPost({ seed, posts, onChangePosts, onNavigate, toast }) {
   const [pilar, setPilar] = useState(seed?.pillar || PILARES[0])
   const [rascunho, setRascunho] = useState(null)
   const [aprovado, setAprovado] = useState(false)
+  const [coverId, setCoverId] = useState(seed?.coverId || '')
+  const capaEscolhida = capaBanco20(coverId)
+
+  function escolherCapa(novoCoverId) {
+    setCoverId(novoCoverId)
+    const capa = capaBanco20(novoCoverId)
+    if (capa) {
+      setEntrada(capa.title)
+      setCta(capa.cta)
+      setPilar(capa.pillar)
+      setFormat('Carrossel')
+    }
+  }
   const ehLink = /^https?:\/\//i.test(entrada.trim())
 
   function gerar() {
@@ -647,6 +664,7 @@ function NovoPost({ seed, posts, onChangePosts, onNavigate, toast }) {
         rascunho.pillar ? `Pilar: ${rascunho.pillar}` : '',
         rascunho.angle ? `Ângulo: ${rascunho.angle}` : '',
         ehLink ? `Referência: ${entrada.trim()}` : '',
+        capaEscolhida ? `Capa real do banco de 20: nº ${capaEscolhida.n} ${capaEscolhida.dominantWord} (CTA ${capaEscolhida.cta})` : '',
         `Roteiro aprovado na central:\n${rascunho.roteiro}`,
       ]
         .filter(Boolean)
@@ -656,11 +674,12 @@ function NovoPost({ seed, posts, onChangePosts, onNavigate, toast }) {
       directScript: rascunho.directScript,
       checklist: [
         { id: crypto.randomUUID(), text: 'Roteiro', done: true },
-        { id: crypto.randomUUID(), text: 'Capa', done: false },
+        { id: crypto.randomUUID(), text: 'Capa', done: Boolean(capaEscolhida) },
         { id: crypto.randomUUID(), text: 'Legenda', done: false },
         { id: crypto.randomUUID(), text: 'Revisão', done: false },
       ],
       cover: null,
+      coverId: capaEscolhida ? capaEscolhida.coverId : '',
       projectId: '',
       placar: null,
       createdAt: now.toISOString(),
@@ -728,6 +747,20 @@ function NovoPost({ seed, posts, onChangePosts, onNavigate, toast }) {
               />
             </label>
           </div>
+          <div className="central-field">
+            <span>Capa real do banco de 20 (opcional)</span>
+            <BibliotecaCapas value={coverId} onChange={escolherCapa} permitirLimpar compacta />
+          </div>
+          {capaEscolhida && (
+            <div className="central-capa-escolhida">
+              <CapaRealImg coverId={capaEscolhida.coverId} alt={`Capa escolhida: ${capaEscolhida.dominantWord}`} />
+              <div>
+                <strong>{capaEscolhida.dominantWord}</strong>
+                <small>{capaEscolhida.subtitle} CTA {capaEscolhida.cta} · {capaEscolhida.pillar}</small>
+                <small>A capa vai junto no post do calendário, sem duplicar imagem no banco.</small>
+              </div>
+            </div>
+          )}
           <button
             type="button"
             className="primary-button"

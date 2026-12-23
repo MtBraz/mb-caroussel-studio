@@ -94,48 +94,67 @@ export function palavraDominante(titulo, salva = '') {
   return [...palavras].sort((a, b) => b.length - a.length)[0].toUpperCase()
 }
 
-/* Banco de 20 capas como DIREÇÃO/temas (não são os PNGs, não é pauta
-   pesquisada): capa é gerada em CSS na hora, com capivara existente.
-   Rotulado na tela como direção da casa, validade atemporal. */
-const BANCO20_TEMAS = [
-  ['IA aplicada', 'Carrossel', 'IDEIA', '5 comandos de IA que destravam teu post em 10 minutos'],
-  ['IA aplicada', 'Carrossel', 'PROMPT', 'O prompt que eu uso antes de escrever qualquer legenda'],
-  ['IA aplicada', 'Reel', 'IDEIA', 'Pare de pedir post pra IA do jeito errado'],
-  ['IA aplicada', 'Carrossel', 'ROTEIRO', 'IA monta o roteiro, quem decide o gancho sou eu'],
-  ['Branding', 'Carrossel', 'SINAIS', 'Sinais de que tua marca afasta cliente sem tu perceber'],
-  ['Branding', 'Carrossel', 'MARCA', 'Logo bonita não salva marca sem posicionamento'],
-  ['Branding', 'Reel', 'SINAIS', 'Tua bio tá espantando quem queria te contratar'],
-  ['Branding', 'Carrossel', 'CLIENTE', 'O cliente decide na prévia, não na proposta'],
-  ['Bastidor e venda', 'Reel', 'CLIENTE', 'Montei a prévia antes da proposta. Olha o que muda'],
-  ['Bastidor e venda', 'Carrossel', 'BASTIDOR', 'Bastidor real: do áudio de prospecção ao fechamento'],
-  ['Bastidor e venda', 'Carrossel', 'VENDA', 'Follow-up sem parecer chato: o que eu mando'],
-  ['Bastidor e venda', 'Reel', 'AUDIO', 'Por que eu prospecto por áudio e não por texto'],
-  ['Nicho da fila', 'Carrossel', 'ANALISE', 'Se eu fosse dono desse negócio, esse seria o 1º post'],
-  ['Nicho da fila', 'Carrossel', 'NICHO', '3 posts que todo negócio local devia ter fixados'],
-  ['Nicho da fila', 'Reel', 'ANALISE', 'Analisei o perfil de um prospect ao vivo'],
-  ['Nicho da fila', 'Carrossel', 'SITE', 'Teu Instagram vende, mas pra onde o cliente clica?'],
-  ['IA aplicada', 'Stories', 'IDEIA', 'Enquete: tu usa IA pra criar ou só pra travar menos?'],
-  ['Branding', 'Stories', 'SINAIS', 'Caixinha: manda teu @ que eu aponto 1 sinal da marca'],
-  ['Bastidor e venda', 'Stories', 'BASTIDOR', 'Hoje tem prospecção: acompanha a fila comigo'],
-  ['Nicho da fila', 'Stories', 'NICHO', 'Qual nicho eu analiso amanhã? Vota aqui'],
-]
-
+/* Banco de 20 capas REAIS aprovadas (v5, 19/12; a 03 é a capa da
+   final-v10 aprovada). Metadados aqui (leves, sempre carregados);
+   as imagens otimizadas moram em capasBanco20.js e só entram por
+   import dinâmico quando a criação abre — PWA não carrega 1,6 MB
+   à toa na abertura. Tema/palavra/CTA do índice do banco. */
 const POSES = ['apontando', 'pensando', 'de-olho', 'joia', 'fechou', 'entediado']
 
+export const BANCO20_CAPAS = [
+  { n: 1, coverId: 'capa-01-sinais', slug: 'sinais', pillar: 'Branding', dominantWord: '7 SINAIS', subtitle: 'de que sua marca afasta clientes.', cta: 'SINAIS', category: 'Branding', bg: '#F2F0EB', accent: '#D8FF3E', title: '7 sinais de que a marca afasta quem ia comprar', angle: 'Olha o nº 3' },
+  { n: 2, coverId: 'capa-02-ia-24h', slug: 'ia-24h', pillar: 'IA aplicada', dominantWord: 'IA 24H', subtitle: 'O que delego. E o que nunca delego.', cta: 'ZEZINHO', category: 'IA na prática', bg: '#0A0A0A', accent: '#D8FF3E', title: 'O que o Matheus delega pra IA (e o que nunca delega)', angle: 'Bastidor real' },
+  { n: 3, coverId: 'capa-03-5-prompts', slug: '5-prompts', pillar: 'IA aplicada', dominantWord: '5 PROMPTS', subtitle: 'de IA para destravar sua criação de conteúdo.', cta: 'IDEIA', category: 'IA na prática', bg: '#D8FF3E', accent: '#0A0A0A', title: '5 prompts de IA para destravar sua criação de conteúdo', angle: 'Copia e cola' },
+  { n: 4, coverId: 'capa-04-tutorial-capa', slug: 'tutorial-capa', pillar: 'Branding', dominantWord: 'TUTORIAL', subtitle: 'de capa que para o dedo.', cta: 'TUTORIAL', category: 'Design', bg: '#0A0A0A', accent: '#D8FF3E', title: 'Passo a passo da capa que para o dedo', angle: 'Sem ser designer' },
+  { n: 5, coverId: 'capa-05-advocacia', slug: 'advocacia', pillar: 'Nicho da fila', dominantWord: 'ADVOCACIA', subtitle: 'Conteúdo que atrai clientes sem parecer panfleto.', cta: 'ADVOCACIA', category: 'Nicho', bg: '#D8FF3E', accent: '#0A0A0A', title: 'Conteúdo pra advogado que traz cliente sem parecer panfleto', angle: 'Com IA + marca' },
+  { n: 6, coverId: 'capa-06-tendencias-2027', slug: 'tendencias-2027', pillar: 'Branding', dominantWord: '2027', subtitle: 'Tendências de marca e IA para sair na frente.', cta: 'FUTURO', category: 'Tendências', bg: '#F2F0EB', accent: '#D8FF3E', title: 'O que muda em marca e IA em 2027', angle: 'Leitura, sem bola de cristal' },
+  { n: 7, coverId: 'capa-07-capas-ia', slug: 'capas-ia', pillar: 'IA aplicada', dominantWord: 'CAPAS', subtitle: 'com IA e acabamento profissional.', cta: 'CAPA', category: 'IA na prática', bg: '#0A0A0A', accent: '#D8FF3E', title: 'Prompts pra gerar capa de post com cara profissional', angle: 'Copia e cola' },
+  { n: 8, coverId: 'capa-08-prospeccao', slug: 'prospeccao', pillar: 'Bastidor e venda', dominantWord: 'CLIENTE', subtitle: 'Minha prospecção semanal, sem robô.', cta: 'CLIENTE', category: 'Vendas', bg: '#D8FF3E', accent: '#0A0A0A', title: 'Como prospectar cliente novo toda semana, com voz e sem robô', angle: 'Áudio, não robô' },
+  { n: 9, coverId: 'capa-09-feed-alinhado', slug: 'feed-alinhado', pillar: 'Branding', dominantWord: 'FEED', subtitle: 'alinhado passa confiança logo de cara.', cta: 'FEED', category: 'Branding', bg: '#F2F0EB', accent: '#D8FF3E', title: 'Feed como vitrine que passa confiança de cara', angle: 'Antes de postar' },
+  { n: 10, coverId: 'capa-10-arquitetura', slug: 'arquitetura', pillar: 'Nicho da fila', dominantWord: 'PROJETO', subtitle: 'Conteúdo que vende, não só mostra obras.', cta: 'PROJETO', category: 'Nicho', bg: '#D8FF3E', accent: '#0A0A0A', title: 'Posts que vendem projeto, não só mostram obra', angle: 'Prompts do nicho' },
+  { n: 11, coverId: 'capa-11-corretor', slug: 'corretor', pillar: 'Nicho da fila', dominantWord: 'IMÓVEL', subtitle: 'Conteúdo que gera visitas, não só curtidas.', cta: 'IMOVEL', category: 'Nicho', bg: '#F2F0EB', accent: '#D8FF3E', title: 'Post de imóvel que gera visita, não só curtida', angle: 'Roteiro pronto' },
+  { n: 12, coverId: 'capa-12-clinica', slug: 'clinica', pillar: 'Nicho da fila', dominantWord: 'AGENDA', subtitle: 'Conteúdo que gera conversas no Direct.', cta: 'AGENDA', category: 'Nicho', bg: '#D8FF3E', accent: '#0A0A0A', title: 'Conteúdo pra clínica que gera conversa no Direct, sem desconto', angle: 'Sem desconto' },
+  { n: 13, coverId: 'capa-13-escola', slug: 'escola', pillar: 'Nicho da fila', dominantWord: 'MATRÍCULA', subtitle: 'Atraia alunos mostrando o dia a dia real.', cta: 'MATRICULA', category: 'Nicho', bg: '#0A0A0A', accent: '#D8FF3E', title: 'Escola pequena enchendo turma mostrando o dia a dia real', angle: 'Dono presente' },
+  { n: 14, coverId: 'capa-14-marca-barata', slug: 'marca-barata', pillar: 'Branding', dominantWord: 'MARCA BARATA', subtitle: 'Sai cara. Veja onde está o custo.', cta: 'MARCA', category: 'Branding', bg: '#0A0A0A', accent: '#D8FF3E', title: 'O custo escondido da marca barata', angle: 'Faz a conta' },
+  { n: 15, coverId: 'capa-15-site-que-vende', slug: 'site-que-vende', pillar: 'Bastidor e venda', dominantWord: '5 AJUSTES', subtitle: 'para seu site vender, não só existir.', cta: 'SITE', category: 'Vendas', bg: '#F2F0EB', accent: '#D8FF3E', title: 'Site bonito que não vende: 5 ajustes', angle: 'Checklist' },
+  { n: 16, coverId: 'capa-16-antes-depois', slug: 'antes-depois', pillar: 'Branding', dominantWord: 'DEPOIS', subtitle: 'O que muda quando a apresentação acerta.', cta: 'ANTES', category: 'Branding', bg: '#D8FF3E', accent: '#0A0A0A', title: 'Mesma oferta, apresentação diferente', angle: 'Olha a diferença' },
+  { n: 17, coverId: 'capa-17-bastidor', slug: 'bastidor', pillar: 'Bastidor e venda', dominantWord: 'BASTIDOR', subtitle: 'Uma semana na MB: IA, clientes e conteúdo.', cta: 'BASTIDOR', category: 'Bastidor', bg: '#0A0A0A', accent: '#D8FF3E', title: 'Uma semana real de MB, sem filtro', angle: 'Sem filtro' },
+  { n: 18, coverId: 'capa-18-erros-perfil', slug: 'erros-perfil', pillar: 'Branding', dominantWord: '5 ERROS', subtitle: 'no perfil que afastam clientes antes do Direct.', cta: 'ERROS', category: 'Branding', bg: '#F2F0EB', accent: '#D8FF3E', title: '5 erros que afastam cliente antes do Direct', angle: 'O nº 2 é clássico' },
+  { n: 19, coverId: 'capa-19-checklist-perfil', slug: 'checklist-perfil', pillar: 'Branding', dominantWord: 'PERFIL', subtitle: 'Bio, capa e destaques: o essencial para vender.', cta: 'PERFIL', category: 'Checklist', bg: '#D8FF3E', accent: '#0A0A0A', title: 'Perfil que vende em 15 minutos de ajuste', angle: 'Salva pra fazer' },
+  { n: 20, coverId: 'capa-20-diagnostico', slug: 'diagnostico', pillar: 'Bastidor e venda', dominantWord: 'ANÁLISE', subtitle: 'O que vejo no seu perfil — e por onde começar.', cta: 'ANALISE', category: 'Diagnóstico', bg: '#0A0A0A', accent: '#D8FF3E', title: 'O que o Matheus analisa no diagnóstico gratuito do perfil', angle: 'No Direct' },
+]
+
+export function capaBanco20(coverId) {
+  return BANCO20_CAPAS.find(capa => capa.coverId === coverId) || null
+}
+
+/* Capa real de um card/draft/post: coverId salvo ou, pra decisão
+   antiga da direção (originId banco20-N), a capa de mesmo número —
+   decisão salva antes desta versão ganha a imagem sem migrar dado. */
+export function coverIdDe(item) {
+  if (!item) return ''
+  if (capaBanco20(item.coverId)) return item.coverId
+  const origem = String(item.originId || item.id || '').match(/^banco20-(\d+)$/)
+  if (origem) return BANCO20_CAPAS[Number(origem[1]) - 1]?.coverId || ''
+  return ''
+}
+
 export function banco20Cards() {
-  return BANCO20_TEMAS.map(([pillar, format, cta, title], i) => ({
-    id: `banco20-${i + 1}`,
-    title,
-    subtitle: '',
-    pillar,
-    format,
-    cta,
-    angle: '',
-    pose: POSES[i % POSES.length],
-    bg: COVER_BG[i % 3],
-    accent: i % 3 === 2 ? '#0A0A0A' : '#D8FF3E',
+  return BANCO20_CAPAS.map(capa => ({
+    id: `banco20-${capa.n}`,
+    coverId: capa.coverId,
+    title: capa.title,
+    subtitle: capa.subtitle,
+    pillar: capa.pillar,
+    format: 'Carrossel',
+    cta: capa.cta,
+    angle: capa.angle,
+    pose: 'apontando',
+    bg: capa.bg,
+    accent: capa.accent,
+    dominantWord: capa.dominantWord,
     status: 'novo',
-    source: 'Banco de 20 capas · direção da casa (tema, não pesquisa)',
+    source: 'Banco de 20 capas · capa real aprovada',
     createdAt: '',
     validUntil: '',
     direcao: true,
@@ -156,6 +175,7 @@ export function novoCardPauta(partial = {}, now = new Date()) {
     bg: partial.bg || '#0A0A0A',
     accent: partial.accent || '#D8FF3E',
     dominantWord: partial.dominantWord || '',
+    coverId: capaBanco20(partial.coverId) ? partial.coverId : coverIdDe(partial),
     status: PAUTA_STATUS.includes(partial.status) ? partial.status : 'novo',
     source: partial.source || 'Manual',
     url: partial.url || '',
@@ -482,6 +502,9 @@ export function novoRascunhoCapa(partial = {}, now = new Date()) {
     bg: partial.bg || '#0A0A0A',
     accent: partial.accent || '#D8FF3E',
     pose: POSES.includes(partial.pose) ? partial.pose : 'apontando',
+    coverId: capaBanco20(partial.coverId) ? partial.coverId : coverIdDe(partial),
+    coverMode: partial.coverMode === 'css' ? 'css' : 'real',
+    showOverlay: Boolean(partial.showOverlay),
     /* dataURL gigante não entra no estado salvo; URL http entra. */
     photo: photo.startsWith('data:') && photo.length > MAX_PHOTO_DATAURL ? '' : photo,
     photoOmitida: Boolean(photo.startsWith('data:') && photo.length > MAX_PHOTO_DATAURL),

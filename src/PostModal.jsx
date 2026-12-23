@@ -4,6 +4,8 @@ import './Calendar.css'
 import './PostModal.css'
 import { CHECKLIST_SUGGESTIONS, POST_FORMATS, POST_STATUSES, postChecklist } from './posts'
 import { PLACAR_FIELDS } from './central'
+import { BibliotecaCapas, CapaRealImg } from './capaReal.jsx'
+import { capaBanco20 } from './centralV30.js'
 
 /* Capa do card: recorte central 4:3 + compressão JPEG com teto de
    tamanho, mesmo padrão da foto de perfil — a capa viaja no jsonb do
@@ -416,15 +418,17 @@ function PostModal({ form, setForm, clients, projects, onSave, onDelete, onClose
         <div className="cal-field">
           <span>Capa do card</span>
           <div
-            className={`post-cover-preview${form.cover ? '' : ' auto'}`}
+            className={`post-cover-preview${form.cover || capaBanco20(form.coverId) ? '' : ' auto'}`}
             style={
-              form.cover
+              form.cover || capaBanco20(form.coverId)
                 ? undefined
                 : { '--cover-accent': client?.primaryColor || '#D8FF3E' }
             }
           >
             {form.cover ? (
               <img src={form.cover} alt="Capa do post" />
+            ) : capaBanco20(form.coverId) ? (
+              <CapaRealImg coverId={form.coverId} alt={`Capa real do banco de 20: ${capaBanco20(form.coverId).dominantWord}`} />
             ) : (
               /* Capa gerada com hierarquia MB (v23): título do post
                  em Syne, meta em mono e a diagonal da identidade —
@@ -452,15 +456,24 @@ function PostModal({ form, setForm, clients, projects, onSave, onDelete, onClose
             >
               {processingCover ? 'Comprimindo…' : form.cover ? 'Trocar capa' : 'Enviar capa'}
             </button>
-            {form.cover && (
+            {(form.cover || capaBanco20(form.coverId)) && (
               <button
                 type="button"
                 className="ghost-button"
-                onClick={() => setForm({ ...form, cover: null })}
+                onClick={() => setForm({ ...form, cover: null, coverId: '' })}
               >
                 Remover capa
               </button>
             )}
+            <div className="central-field">
+              <span>Ou escolhe uma capa real do banco de 20</span>
+              <BibliotecaCapas
+                value={form.coverId || ''}
+                permitirLimpar
+                compacta
+                onChange={coverId => setForm({ ...form, coverId, cover: coverId ? null : form.cover })}
+              />
+            </div>
             <input
               ref={coverInputRef}
               type="file"

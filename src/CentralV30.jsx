@@ -1,5 +1,6 @@
-/* MB Studio v30 — telas novas da Central: pauta visual (Pinterest),
-   editor de capa, histórico/leitura do funil, radar do nicho e prova
+/* MB Studio v30 + capas reais — telas da Central: pauta visual com
+   as 20 capas reais aprovadas, editor de capa a partir da capa real,
+   histórico/leitura do funil, radar do nicho e prova
    de conteúdo (story). Estado todo no item management kind 'central'
    via salvarCentral (merge, sem apagar campo nenhum). Sem pesquisa
    automática fingida: pauta/radar entram por importação, manual ou
@@ -17,6 +18,8 @@ import {
   MAX_PHOTO_DATAURL,
   aprendizadoPauta,
   banco20Cards,
+  capaBanco20,
+  coverIdDe,
   formatarData,
   fotoDoFunil,
   frescor,
@@ -35,6 +38,7 @@ import {
   radarParaPauta,
   serieFunil,
 } from './centralV30.js'
+import { BibliotecaCapas, CapaRealImg, carregarImagensCapas } from './capaReal.jsx'
 import capivaraDeOlho from './assets/capivara-de-olho.webp'
 import capivaraJoia from './assets/capivara-joia.webp'
 import capivaraFechou from './assets/capivara-fechou.webp'
@@ -78,7 +82,14 @@ function fundoClaro(cor) {
 
 /* ---------------- capa em CSS (feed + prévia do editor) ---------------- */
 
-export function CapaPreview({ titulo, subtitulo, palavra, cta, bg, accent, pose, photo, compacta = false }) {
+export function CapaPreview({ titulo, subtitulo, palavra, cta, bg, accent, pose, photo, coverId = '', compacta = false }) {
+  if (coverId && capaBanco20(coverId)) {
+    return (
+      <div className={`v30-capa v30-capa-real${compacta ? ' v30-capa-compacta' : ''}`}>
+        <CapaRealImg coverId={coverId} alt={`Capa real: ${titulo || capaBanco20(coverId).dominantWord}`} />
+      </div>
+    )
+  }
   const claro = fundoClaro(bg)
   const palavraFinal = palavraDominante(titulo, palavra)
   const palavraTamanho = Math.min(13.5, 82 / Math.max(palavraFinal.length, 1))
@@ -179,6 +190,38 @@ async function desenharCapaPng(draft) {
   canvas.width = W
   canvas.height = H
   const ctx = canvas.getContext('2d')
+  const coverId = coverIdDe(draft)
+  if (coverId && draft.coverMode !== 'css' && !draft.photo) {
+    try {
+      const imagens = await carregarImagensCapas()
+      const img = await carregarImagem(imagens[coverId])
+      ctx.drawImage(img, 0, 0, W, H)
+      if (draft.showOverlay) {
+        const accent = draft.accent || '#D8FF3E'
+        const faixaH = 300
+        ctx.fillStyle = accent
+        ctx.fillRect(0, H - faixaH, W, faixaH)
+        ctx.fillStyle = fundoClaro(accent) ? '#0A0A0A' : '#F2F0EB'
+        const palavra = palavraDominante(draft.title, draft.dominantWord)
+        ctx.font = '800 92px Syne, Arial, sans-serif'
+        let tamanho = 92
+        while (ctx.measureText(palavra).width > W - 144 && tamanho > 44) {
+          tamanho -= 6
+          ctx.font = `800 ${tamanho}px Syne, Arial, sans-serif`
+        }
+        ctx.fillText(palavra, 72, H - faixaH + 118)
+        ctx.font = '700 44px Inter, Arial, sans-serif'
+        desenharLinhas(ctx, quebrarTexto(ctx, draft.title, W - 144), 72, H - faixaH + 188, 54, 2)
+        if (draft.cta) {
+          ctx.font = '800 38px Inter, Arial, sans-serif'
+          ctx.fillText(`Comenta “${draft.cta}”`, 72, H - 44)
+        }
+      }
+      return canvas
+    } catch {
+      /* sem a imagem real, cai pra capa montada em CSS abaixo */
+    }
+  }
   const bg = draft.bg || '#0A0A0A'
   const accent = draft.accent || '#D8FF3E'
   const texto = fundoClaro(bg) ? '#0A0A0A' : '#F2F0EB'
@@ -293,7 +336,7 @@ export function PautaVisual({ estado, salvarCentral, onTransformar, onEditarCapa
       <motion.section className="central-block" variants={riseItem}>
         <div className="section-header">
           <div>
-            <div className="eyebrow">FEED VISUAL · CAPA PRONTA EM CSS · TU DECIDE</div>
+            <div className="eyebrow">FEED VISUAL · 20 CAPAS REAIS APROVADAS · TU DECIDE</div>
             <h2>Pauta visual</h2>
           </div>
           <button
@@ -312,7 +355,7 @@ export function PautaVisual({ estado, salvarCentral, onTransformar, onEditarCapa
         </div>
         <p className="central-note">
           {aprendizado.decisoes === 0
-            ? 'Nenhuma decisão salva ainda: o feed mostra o banco de 20 capas como direção da casa (tema, não pesquisa) e o que tu importar. Salva, aprova ou descarta que o Studio aprende teu gosto por pilar e formato.'
+            ? 'Nenhuma decisão salva ainda: o feed mostra as 20 capas reais aprovadas do banco (a mesma cara do teu perfil 2027) e o que tu importar. Salva, aprova ou descarta que o Studio aprende teu gosto por pilar e formato.'
             : `Aprendizado com ${aprendizado.decisoes} decisão(ões) tua(s): ${aprendizado.porPilar.map(item => `${item.chave} ${item.score >= 0 ? '+' : ''}${item.score}`).join(' · ')}. Quem tem score maior sobe no feed.`}
         </p>
         <div className="v30-chips" role="group" aria-label="Filtrar pauta por decisão">
@@ -338,6 +381,7 @@ export function PautaVisual({ estado, salvarCentral, onTransformar, onEditarCapa
               return (
                 <article key={card.id} className={`v30-card status-${card.status}`}>
                   <CapaPreview
+                    coverId={coverIdDe(card)}
                     titulo={card.title}
                     subtitulo={card.subtitle}
                     palavra={card.dominantWord}
@@ -350,7 +394,7 @@ export function PautaVisual({ estado, salvarCentral, onTransformar, onEditarCapa
                   <div className="v30-card-meta">
                     <strong>{card.title}</strong>
                     <small>{card.pillar} · {card.format}{card.cta ? ` · “${card.cta}”` : ''}{card.angle ? ` · ${card.angle}` : ''}</small>
-                    <small>Fonte: {card.source || 'Manual'} · {card.direcao ? 'tema atemporal' : idade.idadeLabel} · {card.direcao ? 'sem validade (direção)' : idade.validadeLabel}{idade.vencido && !card.direcao ? ' · VENCIDA' : ''}</small>
+                    <small>Fonte: {card.source || 'Manual'} · {card.direcao ? 'capa aprovada, tema atemporal' : idade.idadeLabel} · {card.direcao ? 'sem validade' : idade.validadeLabel}{idade.vencido && !card.direcao ? ' · VENCIDA' : ''}</small>
                     {card.url ? (
                       <small><a href={card.url} target="_blank" rel="noreferrer">Abrir fonte</a></small>
                     ) : null}
@@ -365,7 +409,7 @@ export function PautaVisual({ estado, salvarCentral, onTransformar, onEditarCapa
                     <button
                       type="button"
                       className="ghost-button"
-                      onClick={() => onTransformar({ tema: card.title, format: card.format, cta: card.cta, pillar: card.pillar, angle: card.angle || '' })}
+                      onClick={() => onTransformar({ tema: card.title, format: card.format, cta: card.cta, pillar: card.pillar, angle: card.angle || '', coverId: coverIdDe(card), subtitle: card.subtitle || '', dominantWord: card.dominantWord || '' })}
                     >
                       Criar post
                     </button>
@@ -564,8 +608,20 @@ export function EditorCapa({ estado, salvarCentral, posts = [], seedCapa, toast 
   const rascunhos = estado.coverDrafts || []
   const cards = (estado.pautaCards || []).filter(card => ['aprovado', 'salvo'].includes(card.status))
   const [draft, setDraft] = useState(() =>
-    novoRascunhoCapa(seedCapa?.draft || { title: cards[0]?.title || '', cta: cards[0]?.cta || '' }),
+    novoRascunhoCapa(
+      seedCapa?.draft || {
+        title: cards[0]?.title || '',
+        subtitle: cards[0]?.subtitle || '',
+        cta: cards[0]?.cta || '',
+        coverId: coverIdDe(cards[0]),
+        dominantWord: cards[0]?.dominantWord || '',
+        bg: cards[0]?.bg,
+        accent: cards[0]?.accent,
+      },
+    ),
   )
+  const capaReal = capaBanco20(coverIdDe(draft))
+  const modoReal = Boolean(capaReal) && draft.coverMode !== 'css' && !draft.photo
   const [fonte, setFonte] = useState('')
   const [fotoUrl, setFotoUrl] = useState('')
   const [avisoFoto, setAvisoFoto] = useState('')
@@ -612,17 +668,41 @@ export function EditorCapa({ estado, salvarCentral, posts = [], seedCapa, toast 
       if (card) atualizar(novoRascunhoCapa({
         sourceType: 'pauta', sourceId: card.id, title: card.title, subtitle: card.subtitle,
         cta: card.cta, bg: card.bg, accent: card.accent, pose: card.pose, dominantWord: card.dominantWord,
+        coverId: coverIdDe(card), coverMode: 'real',
       }))
     } else if (tipo === 'post') {
       const post = posts.find(item => item.id === idFonte)
       if (post) atualizar(novoRascunhoCapa({
         sourceType: 'post', sourceId: post.id, title: post.title, cta: post.cta || '',
-        photo: post.cover || '',
+        photo: post.cover || '', coverId: coverIdDe(post), coverMode: 'real',
       }))
     } else if (tipo === 'rascunho') {
       const salvo = rascunhos.find(item => item.id === idFonte)
       if (salvo) atualizar({ ...salvo })
     }
+  }
+
+  function escolherCapaReal(coverId) {
+    const capa = capaBanco20(coverId)
+    if (!capa) {
+      atualizar({ ...draft, coverId: '', coverMode: 'css' })
+      return
+    }
+    atualizar({
+      ...draft,
+      sourceType: 'banco20',
+      sourceId: capa.coverId,
+      coverId: capa.coverId,
+      coverMode: 'real',
+      photo: '',
+      title: capa.title,
+      subtitle: capa.subtitle,
+      dominantWord: capa.dominantWord,
+      cta: capa.cta,
+      bg: capa.bg,
+      accent: capa.accent,
+    })
+    setAvisoFoto('')
   }
 
   async function subirFoto(file) {
@@ -670,16 +750,41 @@ export function EditorCapa({ estado, salvarCentral, posts = [], seedCapa, toast 
       </div>
       <div className="v30-editor-grid">
         <div className="v30-editor-preview">
-          <CapaPreview
-            titulo={draft.title}
-            subtitulo={draft.subtitle}
-            palavra={draft.dominantWord}
-            cta={draft.cta}
-            bg={draft.bg}
-            accent={draft.accent}
-            pose={draft.pose}
-            photo={draft.photo}
-          />
+          {modoReal ? (
+            <div className="v30-capa v30-capa-real v30-capa-editor">
+              <CapaRealImg coverId={capaReal.coverId} alt={`Capa real: ${capaReal.dominantWord}`} />
+              {draft.showOverlay && (
+                <div
+                  className="v30-capa-faixa"
+                  style={{
+                    background: draft.accent || '#D8FF3E',
+                    color: fundoClaro(draft.accent) ? '#0A0A0A' : '#F2F0EB',
+                  }}
+                >
+                  <strong>{palavraDominante(draft.title, draft.dominantWord)}</strong>
+                  <span>{draft.title}</span>
+                  {draft.cta && <small>Comenta “{draft.cta}”</small>}
+                </div>
+              )}
+            </div>
+          ) : (
+            <CapaPreview
+              titulo={draft.title}
+              subtitulo={draft.subtitle}
+              palavra={draft.dominantWord}
+              cta={draft.cta}
+              bg={draft.bg}
+              accent={draft.accent}
+              pose={draft.pose}
+              photo={draft.photo}
+            />
+          )}
+          {modoReal && (
+            <p className="central-note">
+              Capa real nº {capaReal.n} do banco de 20 — {capaReal.dominantWord}, CTA {capaReal.cta}.
+              Baixa o PNG do jeito que ela é, ou liga a faixa editável pra trocar palavra, título e CTA por cima.
+            </p>
+          )}
           <div className="central-card-actions">
             <button type="button" className="ghost-button" disabled={!historico.passado} onClick={desfazer}>Desfazer</button>
             <button type="button" className="ghost-button" disabled={!historico.futuro} onClick={refazer}>Refazer</button>
@@ -696,6 +801,40 @@ export function EditorCapa({ estado, salvarCentral, posts = [], seedCapa, toast 
         </div>
 
         <div className="v30-editor-form">
+          <div className="central-field">
+            <span>Biblioteca de capas reais · banco de 20 aprovadas</span>
+            <BibliotecaCapas value={coverIdDe(draft)} onChange={escolherCapaReal} permitirLimpar />
+          </div>
+          {capaReal && (
+            <div className="v30-chips" role="group" aria-label="Modo da capa">
+              <button
+                type="button"
+                className={modoReal ? 'active' : ''}
+                aria-pressed={modoReal}
+                onClick={() => atualizar({ ...draft, coverMode: 'real', photo: '' })}
+              >
+                Capa real
+              </button>
+              <button
+                type="button"
+                className={!modoReal ? 'active' : ''}
+                aria-pressed={!modoReal}
+                onClick={() => atualizar({ ...draft, coverMode: 'css' })}
+              >
+                Montar do zero
+              </button>
+              {modoReal && (
+                <button
+                  type="button"
+                  className={draft.showOverlay ? 'active' : ''}
+                  aria-pressed={Boolean(draft.showOverlay)}
+                  onClick={() => atualizar({ ...draft, showOverlay: !draft.showOverlay })}
+                >
+                  Faixa editável por cima
+                </button>
+              )}
+            </div>
+          )}
           <label className="central-field">
             <span>Partir de</span>
             <select value={fonte} onChange={event => escolherFonte(event.target.value)}>
@@ -724,11 +863,11 @@ export function EditorCapa({ estado, salvarCentral, posts = [], seedCapa, toast 
             </select>
           </label>
           <label className="central-field">
-            <span>Título</span>
+            <span>{modoReal && draft.showOverlay ? 'Título da faixa' : 'Título'}</span>
             <textarea rows={2} value={draft.title} onChange={e => atualizar({ ...draft, title: e.target.value }, true)} placeholder="Título que para o dedo" />
           </label>
           <label className="central-field">
-            <span>Palavra dominante (vazio = automática)</span>
+            <span>{modoReal && draft.showOverlay ? 'Palavra da faixa' : 'Palavra dominante (vazio = automática)'}</span>
             <input value={draft.dominantWord || ''} onChange={e => atualizar({ ...draft, dominantWord: e.target.value.toUpperCase() }, true)} placeholder={palavraDominante(draft.title)} />
           </label>
           <label className="central-field">
@@ -739,6 +878,7 @@ export function EditorCapa({ estado, salvarCentral, posts = [], seedCapa, toast 
             <span>Palavra-chave (CTA)</span>
             <input value={draft.cta} onChange={e => atualizar({ ...draft, cta: e.target.value.toUpperCase() }, true)} placeholder="IDEIA" />
           </label>
+          {!modoReal && (
           <div className="v30-swatches" role="group" aria-label="Cor de fundo">
             <span>Fundo</span>
             {COVER_BG.map(cor => (
@@ -746,13 +886,15 @@ export function EditorCapa({ estado, salvarCentral, posts = [], seedCapa, toast 
             ))}
             <input type="color" value={draft.bg} aria-label="Cor de fundo personalizada" onChange={e => atualizar({ ...draft, bg: e.target.value.toUpperCase() }, true)} />
           </div>
+          )}
           <div className="v30-swatches" role="group" aria-label="Cor de destaque">
-            <span>Destaque</span>
+            <span>{modoReal ? 'Faixa' : 'Destaque'}</span>
             {COVER_ACCENT.map(cor => (
               <button key={cor} type="button" className={draft.accent === cor ? 'active' : ''} style={{ background: cor }} aria-label={`Destaque ${cor}`} aria-pressed={draft.accent === cor} onClick={() => atualizar({ ...draft, accent: cor })} />
             ))}
             <input type="color" value={draft.accent} aria-label="Cor de destaque personalizada" onChange={e => atualizar({ ...draft, accent: e.target.value.toUpperCase() }, true)} />
           </div>
+          {!modoReal && (
           <label className="central-field">
             <span>Capivara (sem foto)</span>
             <select value={draft.pose} onChange={e => atualizar({ ...draft, pose: e.target.value })}>
@@ -761,6 +903,10 @@ export function EditorCapa({ estado, salvarCentral, posts = [], seedCapa, toast 
               ))}
             </select>
           </label>
+          )}
+          {modoReal && (
+            <p className="central-note">Pose e fundo já estão na capa real. Pra trocar pose, cor de fundo ou foto, usa “Montar do zero” — título, palavra, CTA e cor da faixa continuam editáveis aqui.</p>
+          )}
           <div className="central-idea-row">
             <button type="button" className="ghost-button" onClick={() => fotoInput.current?.click()}>
               {draft.photo ? 'Trocar foto (upload)' : 'Foto por upload'}
