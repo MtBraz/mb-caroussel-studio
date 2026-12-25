@@ -7,6 +7,7 @@ import Clients from './Clients'
 import Editor from './Editor'
 import Leads from './Leads'
 import Captacao from './Captacao'
+import Criar from './Criar'
 import Reels from './Reels'
 import Central from './Central'
 import { centralState, precisaDeVoce } from './central'
@@ -86,7 +87,7 @@ const navigation = [
   { label: 'Conteúdo', items: ['Central', 'Pauta', 'Reels', 'Meus carrosséis', 'Calendário', 'Produção', 'Aprovações', 'Briefings', 'Notas'] },
   { label: 'Clientes e venda', items: ['Clientes', 'Captação', 'Leads', 'Propostas'] },
   { label: 'Dinheiro', items: ['Calculadora', 'Financeiro', 'Contratos', 'Gestão'] },
-  { label: 'Criação', items: ['Novo carrossel', 'Biblioteca de templates', 'Identidade visual'] },
+  { label: 'Criação', items: ['Criar', 'Novo carrossel', 'Biblioteca de templates', 'Identidade visual'] },
   { label: 'Sistema', items: ['Configurações'] },
 ]
 
@@ -108,6 +109,7 @@ const icons = {
   Financeiro: 'R$',
   Contratos: '§',
   Gestão: '◔',
+  Criar: '✚',
   'Novo carrossel': '+',
   'Biblioteca de templates': '▦',
   'Identidade visual': '◈',
@@ -120,6 +122,8 @@ const icons = {
 const shortPageNames = {
   Central: 'Central',
   Pauta: 'Pauta',
+  Criar: 'Criar',
+  Reels: 'Reels',
   'Novo post': 'Novo post',
   'Meus carrosséis': 'Carrosséis',
   'Novo carrossel': 'Novo',
@@ -1027,6 +1031,33 @@ function AppShell({ session, onSignOut }) {
     toast('Carrossel criado — bora montar.')
   }
 
+  /* Criar (v33): roteiro aprovado vira projeto no Editor existente,
+     com função virando tipo de slide e legenda junto. A peça final
+     continua nascendo no Editor (export PNG 1080×1350 de sempre). */
+  function createProjectFromCriar({ title, caption, slides }) {
+    const now = new Date().toISOString()
+    const project = {
+      id: crypto.randomUUID(),
+      title: title || 'Carrossel da Criar',
+      clientId: clients[0]?.id || '',
+      status: 'Em edição',
+      caption: caption || '',
+      slides: (slides || []).map(slide => ({
+        id: crypto.randomUUID(),
+        type: slide.funcao === 'Capa' ? 'Capa' : slide.funcao === 'CTA' ? 'CTA' : 'Conteúdo',
+        kicker: String(slide.funcao || '').toUpperCase(),
+        title: slide.titulo || '',
+        body: slide.corpo || '',
+      })),
+      createdAt: now,
+      updatedAt: now,
+    }
+    applyProjects([project, ...projects])
+    setEditingId(project.id)
+    toast('Roteiro montado no Editor ✓ Ajusta a peça e exporta os PNGs.')
+    return project.id
+  }
+
   /* Ligação post <-> carrossel (v10): se o post já tem projeto válido,
      abre ele; senão cria um projeto novo com título/cliente do post e
      vincula o projectId. nextPosts já vem com as edições do modal, para
@@ -1839,6 +1870,15 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
             onChangeClients={applyClients}
             onGoClients={() => setActive('Clientes')}
           />
+        ) : active === 'Criar' ? (
+          <Criar
+            management={management}
+            onChangeManagement={applyManagement}
+            projects={projects}
+            toast={toast}
+            onOpenProject={projectId => setEditingId(projectId)}
+            onCreateProjectFromCriar={createProjectFromCriar}
+          />
         ) : active === 'Reels' ? (
           <Reels
             management={management}
@@ -1864,8 +1904,8 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
           </motion.div>
         </AnimatePresence>
       </main>
-      {/* Barra inferior (7 itens): Notas, Meus carrosséis, templates,
-          identidade e Configurações vão para a folha "Mais". */}
+      {/* Barra inferior v33 (prévia aprovada): Central, Pauta, Criar,
+          Reels e Mais. Leads e o resto vivem na folha "Mais". */}
       <AnimatePresence mode="wait">
         {moreOpen && (
           <motion.div
@@ -1901,7 +1941,7 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
               </button>
               {navigation.flatMap(group => [
                 <div className="mobile-more-group" key={`g-${group.label}`}>{group.label}</div>,
-                ...group.items.filter(item => !['Central', 'Pauta', 'Leads'].includes(item)).map(item => (
+                ...group.items.filter(item => !['Central', 'Pauta', 'Criar', 'Reels'].includes(item)).map(item => (
                   <button
                     key={item}
                     type="button"
@@ -1934,39 +1974,30 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
         {[
           { page: 'Central', label: 'Central' },
           { page: 'Pauta', label: 'Pauta' },
-          { page: null, label: 'Novo post' },
-          { page: 'Leads', label: 'Leads' },
+          { page: 'Criar', label: 'Criar' },
+          { page: 'Reels', label: 'Reels' },
           { page: 'Mais', label: 'Mais' },
         ].map(item => {
-          const morePages = ['Calendário', 'Produção', 'Clientes', 'Captação', 'Financeiro', 'Gestão', 'Contratos', 'Propostas', 'Calculadora', 'Briefings', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações']
+          const morePages = ['Novo post', 'Calendário', 'Produção', 'Clientes', 'Captação', 'Leads', 'Financeiro', 'Gestão', 'Contratos', 'Propostas', 'Calculadora', 'Briefings', 'Aprovações', 'Notas', 'Meus carrosséis', 'Biblioteca de templates', 'Identidade visual', 'Configurações']
           const isActive =
             item.page === 'Mais'
               ? morePages.includes(active) && !editingProject
-              : item.page && active === item.page && !editingProject
+              : active === item.page && !editingProject
           return (
             <button
               key={item.label}
               type="button"
-              className={`mobile-nav-item ${isActive ? 'active' : ''} ${item.page ? '' : 'mobile-nav-new'}`}
+              className={`mobile-nav-item ${isActive ? 'active' : ''} ${item.page === 'Criar' ? 'mobile-nav-new' : ''}`}
               aria-current={isActive ? 'page' : undefined}
-              aria-label={item.page ? item.page : 'Novo post'}
+              aria-label={item.page}
               onClick={() =>
-                item.page === 'Mais'
-                  ? setMoreOpen(true)
-                  : item.page
-                    ? selectPage(item.page)
-                    : selectPage('Novo post')
+                item.page === 'Mais' ? setMoreOpen(true) : selectPage(item.page)
               }
             >
               <span className="mobile-nav-icon">
-                {item.page === 'Mais' ? '•••' : item.page ? icons[item.page] : '+'}
+                {item.page === 'Mais' ? '•••' : icons[item.page]}
               </span>
               <span>{item.label}</span>
-              {item.page === 'Leads' && crm.dueToday > 0 && (
-                <span className="mobile-nav-badge" aria-label={`${crm.dueToday} follow-up(s) para hoje`}>
-                  {crm.dueToday}
-                </span>
-              )}
               {item.page === 'Central' && centralPrecisa.length > 0 && (
                 <span
                   className="mobile-nav-badge"
@@ -1983,12 +2014,12 @@ applyProjects(projects.map(project => (project.id === updated.id ? updated : pro
                   {ideiasSemAngulo}
                 </span>
               )}
-              {item.page === 'Mais' && unseenApprovalCount + unseenBriefingCount > 0 && (
+              {item.page === 'Mais' && unseenApprovalCount + unseenBriefingCount + crm.dueToday > 0 && (
                 <span
                   className="mobile-nav-badge"
-                  aria-label={`${unseenApprovalCount + unseenBriefingCount} resposta(s) nova(s) de cliente`}
+                  aria-label={`${unseenApprovalCount + unseenBriefingCount + crm.dueToday} pendência(s) esperando você`}
                 >
-                  {unseenApprovalCount + unseenBriefingCount}
+                  {unseenApprovalCount + unseenBriefingCount + crm.dueToday}
                 </span>
               )}
             </button>
